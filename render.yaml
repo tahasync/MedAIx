@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: medaix-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    healthCheckPath: /health
+    # API deploys are gated by .github/workflows/api-deploy.yml.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ENV
+        value: production
+      # Supply the pooled Neon URL in the Render dashboard. Never commit it.
+      - key: DATABASE_URL
+        sync: false
+      # Keep project-specific auth configuration out of source control.
+      - key: SUPABASE_URL
+        sync: false

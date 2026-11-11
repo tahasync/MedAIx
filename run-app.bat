@@ -3,36 +3,31 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 title MedAIx App
 
-set "SUPABASE_URL=https://fmjcifnrwbazdlrhklta.supabase.co"
-set "SUPABASE_ANON_KEY="
-
-if exist "api\.env" (
-  for /f "usebackq eol=# tokens=1,* delims==" %%A in ("api\.env") do (
-    if /I "%%A"=="SUPABASE_URL" set "SUPABASE_URL=%%B"
-    if /I "%%A"=="SUPABASE_ANON_KEY" set "SUPABASE_ANON_KEY=%%B"
-  )
-)
-
-if "%SUPABASE_ANON_KEY%"=="" (
-  echo Add this line to api\.env, using the publishable key from
-  echo Supabase dashboard, project fmjcifnrwbazdlrhklta, Settings, API Keys.
-  echo.
-  echo SUPABASE_ANON_KEY=your-publishable-key
-  echo.
-  echo Do not use the secret key.
-  pause
-  exit /b 1
-)
-
-echo Starting MedAIx on the emulator.
-echo API: http://10.0.2.2:8000
-echo Start run-pixel4.bat first if the emulator is not open.
-echo.
-cd app
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000 --dart-define=SUPABASE_URL=%SUPABASE_URL% --dart-define=SUPABASE_ANON_KEY=%SUPABASE_ANON_KEY%
+set "DEFINE_FILE=%TEMP%\medaix-dart-defines-%RANDOM%-%RANDOM%.json"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tool\write_app_defines.ps1" -EnvFile "%~dp0api\.env" -OutputPath "%DEFINE_FILE%"
 if errorlevel 1 (
+  echo Could not prepare local app configuration. No key was printed.
+  echo Check that api\.env contains SUPABASE_URL and SUPABASE_ANON_KEY.
   echo.
-  echo The app failed to start.
   pause
   exit /b 1
 )
+
+echo Starting MedAIx on the Android emulator.
+echo API: http://10.0.2.2:8000
+echo Start backend.bat and emulator.bat first.
+echo The temporary define file is removed when Flutter exits.
+echo.
+
+pushd "%~dp0app"
+flutter run --dart-define-from-file="%DEFINE_FILE%"
+set "APP_EXIT=%ERRORLEVEL%"
+popd
+
+del /f /q "%DEFINE_FILE%" >nul 2>&1
+if not "%APP_EXIT%"=="0" (
+  echo.
+  echo The app exited with an error.
+  pause
+)
+exit /b %APP_EXIT%

@@ -54,6 +54,12 @@ rows and recognized missing-value rows, not arbitrary digits from dates,
 ages, phone numbers, or page fragments. Explicit qualitative outcomes count
 toward report coverage but remain separate from numeric trend values.
 
+Selectable PDF text is read on every page. Scanned PDF pages are rendered and
+OCRed one at a time so a report does not keep all page bitmaps in memory. CPU
+and Tesseract work runs in a worker thread rather than blocking the async HTTP
+loop. Uploads are limited to 12 MB and 20 PDF pages; split longer documents
+before uploading.
+
 Urine and stool summaries use a small offline character n-gram classifier to
 match noisy OCR labels against an allowlist. It does not generate prose or
 change a result, unit, or printed range. Patient-facing text is still rendered
@@ -165,6 +171,10 @@ cd api
 uv sync --dev
 ```
 
+Before starting the API, configure the pooled Neon `DATABASE_URL` and
+`SUPABASE_URL` in `api/.env` or the repo-root `.env.local`. On Windows,
+`backend.bat` verifies the configured database is PostgreSQL before starting.
+
 ### OCR language data
 
 Sprint 1 supports three upload modes: English (`eng`), Urdu script (`urd+eng`),
@@ -209,17 +219,18 @@ uv run pytest -v
 
 ## Database
 
-Defaults to SQLite at `./medaix.db`. Set `DATABASE_URL` (or `NEON_DATABASE_URL`)
-to point at Neon Postgres — use the **pooled** connection string (the one whose
-hostname contains `-pooler`) so a single Render dyno doesn't exhaust direct
-connections.
+The API requires `DATABASE_URL` or `NEON_DATABASE_URL` to point at PostgreSQL.
+Use Neon's **pooled** connection string (hostname includes `-pooler`) so a
+single Render dyno does not exhaust direct connections. There is no SQLite
+runtime fallback. Production also refuses to start if configured with SQLite.
+Only automated tests use an isolated temporary SQLite file.
 
 `api/database.py` reads the URL in this order, first match wins:
 
 1. Real process environment (`DATABASE_URL`, then `NEON_DATABASE_URL`)
 2. `api/.env` (hand-written local settings)
 3. repo-root `.env.local` (where `neon link` / `neon env pull` write)
-4. `sqlite:///./medaix.db` — the last-resort fallback
+4. Startup fails with a configuration error if none is set.
 
 Store report images and medicine photos in Supabase Storage, not Postgres —
 Neon's free tier is 0.5 GB and structured rows are what belong there.
@@ -238,34 +249,41 @@ curl -s https://medaix.onrender.com/health
 The value is derived from the configured URL and never opens a connection, so it
 stays cheap enough for the keep-alive ping to hit.
 
-### ⚠️ SQLite on Render is ephemeral
+### Production database check
 
-Render gives every deploy a fresh disk, so a SQLite file is **deleted on each
-redeploy or restart**. At Week 0 only `/health` exists so nothing is actually
-lost, and `warn_if_ephemeral()` logs a warning at startup to make that visible.
+Render gives each deploy an ephemeral filesystem, so production must keep report
+data in Neon. The API now exits at startup if `ENV=production` is paired with
+SQLite. Verify the running service with `/health`; it must return
+`"database": "postgres"`.
 
-### Pointing production at Neon (required before real data lands)
+### Render service configuration
 
-Production is **not** on Neon yet — it still runs on ephemeral SQLite. Both steps
-below are one-time dashboard configuration; neither can be done from the repo.
+The desired Docker service is declared in the repo-root [`render.yaml`](../render.yaml).
+It sets the image context, health check, Singapore region, and production mode.
+The Neon connection string and Supabase project URL remain dashboard values and
+are never written into the Blueprint. When creating or syncing the Blueprint,
+provide `DATABASE_URL` as Neon's pooled URL and `SUPABASE_URL` for the project.
 
-**1. Add the connection string to the service**
+If the existing Render service is not Blueprint-managed, apply the same values
+in its dashboard before linking it to the Blueprint. A local `render.yaml` edit
+does not change the remote service by itself.
+
+**1. Set the connection string on the service**
 
 Render → `medaix-api` → **Environment** → *Add Environment Variable*:
 
 | Key | Value |
 | --- | --- |
-| `NEON_DATABASE_URL` | `postgresql://<user>:<password>@<endpoint>-pooler.<region>.aws.neon.tech/<database>?sslmode=require` (copy it from the Neon console → *Connection string*, pooled) |
+| `DATABASE_URL` | `postgresql://<user>:<password>@<endpoint>-pooler.<region>.aws.neon.tech/<database>?sslmode=require` (copy it from Neon → *Connection string*, pooled) |
 
 Use the **pooled** host (`-pooler`), never the direct one. Save, then redeploy —
 Render only applies env changes on a new deploy.
 
-**2. Make pushes actually deploy**
+**2. Configure the deploy hook**
 
-Every push to `main` currently reports success while deploying nothing, because
-`RENDER_DEPLOY_HOOK_URL` is unset and the deploy step skipped it. That step now
-**fails loudly** instead of skipping, so a green `API Deploy` run means a deploy
-actually happened.
+The `API Deploy` workflow calls the Render deploy hook only on `main` and fails
+if the `RENDER_DEPLOY_HOOK_URL` repository secret is missing. A green deploy
+workflow then waits for the configured health URL to pass.
 
 Copy the hook from Render → `medaix-api` → **Settings** → **Deploys** →
 *Deploy hook* (also shown as the URL behind the blue status badge), then:
@@ -282,7 +300,9 @@ curl -s https://medaix.onrender.com/health   # expect "database": "postgres"
 
 ## Deploying to Render
 
-Configured and live at <https://medaix.onrender.com>.
+API URL: <https://medaix.onrender.com>. Desired deployment settings are in
+[`render.yaml`](../render.yaml); verify the actual dashboard and `/health`
+response after syncing them.
 
 | Setting | Value |
 | --- | --- |
@@ -290,6 +310,9 @@ Configured and live at <https://medaix.onrender.com>.
 | Build | Handled by `Dockerfile` (installs Tesseract eng+urd, then `uv sync --frozen --no-dev`) |
 | Start | Handled by `Dockerfile` `CMD` (`uvicorn main:app --host 0.0.0.0 --port $PORT`) |
 | Health Check Path | `/health` |
+| `ENV` | `production` (disables interactive API docs and requires PostgreSQL) |
+| `DATABASE_URL` | Neon pooled PostgreSQL URL, set in the Render dashboard |
+| `SUPABASE_URL` | Supabase project URL, set in the Render dashboard |
 | `PYTHON_VERSION` | `3.12.11` |
 | Plan / Region | Free / Singapore |
 

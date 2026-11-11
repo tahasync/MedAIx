@@ -1,8 +1,31 @@
 """Shared pytest fixtures for the MedAIx API tests."""
 
+import atexit
+import os
+import tempfile
+from pathlib import Path
+from uuid import uuid4
+
+# Tests always use a fresh throwaway database, even when the invoking shell has
+# production Neon credentials exported. Set this before any test imports the
+# API modules; never let a test create or mutate real health records.
+_TEST_DATABASE_PATH = Path(tempfile.gettempdir()) / f"medaix-test-{uuid4().hex}.db"
+os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DATABASE_PATH.as_posix()}"
+os.environ["ENV"] = "test"
+
+import database as database_module  # noqa: E402
 import pytest
 
 import ocr as ocr_module
+
+
+def _remove_test_database() -> None:
+    database_module.engine.dispose()
+    for suffix in ("", "-shm", "-wal"):
+        Path(f"{_TEST_DATABASE_PATH}{suffix}").unlink(missing_ok=True)
+
+
+atexit.register(_remove_test_database)
 
 
 @pytest.fixture(autouse=True)

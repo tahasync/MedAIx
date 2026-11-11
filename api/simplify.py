@@ -41,6 +41,9 @@ _MEDICAL_TERMS: dict[str, str] = {
     "t.l.c": "total white blood cell count (cells that fight infection)",
     "tlc": "total white blood cell count (cells that fight infection)",
     "platelet count": "platelet count (cells that help blood clot)",
+    "total rbcs": "total red blood cell count (cells that carry oxygen)",
+    "rbc count": "red blood cell count (cells that carry oxygen)",
+    "wbc count": "white blood cell count (cells that fight infection)",
     "platelet": "platelets (help blood clot)",
     # Red-cell indices and the white-cell differential (every CBC lists these).
     "mcv": "MCV (average size of your red blood cells)",
@@ -250,10 +253,10 @@ _PLAIN_LABELS = {
 }
 _RECOGNIZED_NUMERIC_MARKERS = (
     "hba1c", "glucose", "ldl", "hdl", "triglycerides", "cholesterol",
-    "creatinine", "tsh", "haemoglobin", "hemoglobin", "platelets",
+    "creatinine", "tsh", "haemoglobin", "hemoglobin", "platelets", "platelet count",
     "wbc", "rbc", "mcv", "mch", "mchc", "rdw", "ferritin", "urea",
     "sodium", "potassium", "calcium", "alt", "sgpt", "ast", "sgot",
-    "bilirubin", "albumin", "protein", "vitamin d", "vitamin b12", "crp",
+    "bilirubin", "albumin", "protein", "vitamin d", "vitamin b12", "crp", "dengue ns1",
 )
 
 
@@ -266,6 +269,27 @@ def _qualitative_report_summary(text: str) -> str | None:
     patient-facing explanation.
     """
     lower = text.lower()
+    if re.search(r"\b(test\s+list|price\s+list|test\s+name\s+price|reporting\s+time)\b", lower):
+        return (
+            "This file appears to list available tests and prices, not a patient's "
+            "results. Upload a completed lab report to review measured values."
+        )
+    if re.search(r"\b(dengue\s+elisa\s+profile|dengue\s+ns1)\b", lower):
+        from trends import parse_lab_values
+
+        values = [value for value in parse_lab_values(text) if value.marker == "Dengue NS1"]
+        if values:
+            result = values[0]
+            if result.value > 1.10:
+                category = "The report labels values above 1.10 as positive."
+            elif result.value >= 0.90:
+                category = "The report labels 0.90 to 1.10 as borderline."
+            else:
+                category = "The report labels values below 0.90 as negative."
+            return (
+                f"Dengue NS1 by ELISA - {result.raw_value}. {category} "
+                "This is the report's wording and threshold, not a diagnosis."
+            )
     panel = "stool analysis" if re.search(r"\b(stool|faecal|fecal)\b", lower) else (
         "urine test" if re.search(r"\b(urine|urinalysis)\b", lower) else None
     )
@@ -384,7 +408,8 @@ def _looks_like_lab_report(text: str) -> bool:
         "urinalysis", "microscopic examination", "macroscopic examination",
         "laboratory", "lab report", "reference range", "patient id",
         "test result unit", "unit ref", "immunology unit",
-        "haematology", "hematology", "biochemistry",
+        "haematology", "hematology", "biochemistry", "dengue elisa profile",
+        "dengue ns1", "elisa profile", "test list", "price list",
         "lipid profile", "liver function", "renal function", "thyroid profile",
     )
     return any(cue in normalized for cue in cues) or bool(

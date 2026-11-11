@@ -167,11 +167,28 @@ jobs:
             echo "::error::SUPABASE_ANON_KEY secret is not set."
             exit 1
           fi
+          # Keep compile-time values out of the Flutter process argument list
+          # and action logs. The JSON lives only on the ephemeral runner.
+          DEFINE_FILE="$(mktemp "$RUNNER_TEMP/medaix-defines.XXXXXX.json")"
+          trap 'rm -f "$DEFINE_FILE"' EXIT
+          python - "$DEFINE_FILE" <<'PY'
+          import json
+          import os
+          import sys
+
+          with open(sys.argv[1], "w", encoding="utf-8") as output:
+              json.dump(
+                  {
+                      "API_BASE_URL": os.environ["API_BASE_URL"],
+                      "SUPABASE_URL": os.environ["SUPABASE_URL"],
+                      "SUPABASE_ANON_KEY": os.environ["SUPABASE_ANON_KEY"],
+                  },
+                  output,
+              )
+          PY
           flutter build apk --release \
             --dart-define=MEDAIX_SPRINT=5 \
-            --dart-define=API_BASE_URL="$API_BASE_URL" \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define-from-file="$DEFINE_FILE"
 
       - name: Verify APK identity and signing state
         run: |

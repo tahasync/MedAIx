@@ -8,11 +8,12 @@
 # native Python runtime. apt-get packages installed during a native build
 # command do not persist to the runtime container, so `tesseract` is missing at
 # request time and every upload returns 503 "Tesseract is not installed".
-# Baking Tesseract (plus the eng/urd traineddata) into the image is Render's
-# documented way to ship a system dependency it does not preinstall.
+# Baking Tesseract (plus the eng/urd traineddata) and installing PyMuPDF for
+# text-aware PDF extraction and scanned-page rendering keeps uploads available
+# in the Render runtime image.
 #
 # Runtime configuration (all read from the environment, none baked in):
-#   DATABASE_URL / NEON_DATABASE_URL  pooled Neon Postgres URL; SQLite otherwise
+#   DATABASE_URL / NEON_DATABASE_URL  required pooled Neon Postgres URL
 #   SUPABASE_URL                      public project URL; auth.py verifies
 #                                     access tokens against its JWKS. Only the
 #                                     public key set is fetched: the publishable
@@ -69,9 +70,8 @@ RUN uv sync --frozen --no-dev --no-install-project \
 # caches out of the context, so nothing secret or bulky lands in the image.
 COPY . .
 
-# Run as an unprivileged user. It owns /app so the SQLite fallback
-# (medaix.db, used only when no DATABASE_URL is set) can be created for local
-# runs; production points at Neon and writes nothing to disk.
+# Run as an unprivileged user. Production requires Neon/PostgreSQL and writes no
+# report data to the container filesystem.
 RUN useradd --system --no-create-home --uid 10001 medaix \
     && chown -R medaix:medaix /app
 USER medaix

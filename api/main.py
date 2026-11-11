@@ -11,6 +11,7 @@ import hashlib
 import logging
 import os
 import re
+from collections.abc import Iterator
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated, Literal
 
@@ -24,10 +25,15 @@ from fastapi import (
     Request,
     UploadFile,
 )
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+try:
+    import pymupdf as fitz
+except ImportError:  # PDF text and legacy image extraction remain available.
+    fitz = None
 from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader
 from sqlalchemy import func
@@ -85,6 +91,18 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 # The same session the auth dependency used: one connection per request.
 DbSession = Annotated[Session, Depends(get_db)]
 
+
+def validate_database_configuration(environment: str, database_url: str) -> None:
+    """Prevent a production instance from silently persisting to ephemeral SQLite."""
+    if environment.strip().lower() == "production" and not database_url.startswith(
+        ("postgres://", "postgresql://")
+    ):
+        raise RuntimeError(
+            "Production requires a PostgreSQL DATABASE_URL (use the Neon pooler)."
+        )
+
+
+validate_database_configuration(os.getenv("ENV", ""), SQLALCHEMY_DATABASE_URL)
 rename_legacy_user_uid()
 Base.metadata.create_all(bind=engine)
 # create_all never alters an existing table, so columns added since the
@@ -97,6 +115,7 @@ warn_if_ephemeral()
 # this. The cap exists so one upload cannot exhaust the free tier's memory —
 # Render gives a free instance roughly 512 MB.
 MAX_UPLOAD_BYTES = 12 * 1024 * 1024
+MAX_PDF_PAGES = 20
 
 # Below this, Tesseract finds nothing worth storing. Surfacing it as a 422 lets
 # the client show "we couldn't read that" instead of saving an empty report the
@@ -140,7 +159,7 @@ def api_docs_options(environment: str) -> dict[str, str | None]:
 
 app = FastAPI(
     title="MedAIx API",
-    version="0.1.0",
+    version="0.1.7",
     description="Clinical decision-support API for MedAIx.",
     **api_docs_options(os.getenv("ENV", "")),
 )
@@ -202,34 +221,50 @@ def health() -> dict[str, str]:
     }
 
 
-def _first_page_image(payload: bytes) -> Image.Image:
-    """Decode an uploaded image, or page 1 of a PDF, into a PIL image.
-
-    PDFs go through their first page only. Tesseract reads images, not PDF
-    text layers, and a scanned lab report has no text layer at all — so
-    extracting text with pypdf would return nothing on exactly the documents
-    this feature exists for. Rendering page 1 keeps both scanned and digital
-    PDFs on the same code path.
-    """
+def _report_pages(payload: bytes) -> Iterator[tuple[Image.Image | None, str]]:
+    """Yield report pages one at a time to cap memory during OCR."""
     if payload[:5] == b"%PDF-":
         try:
-            reader = PdfReader(io.BytesIO(payload))
-            if not reader.pages:
+            if fitz is None:
+                reader = PdfReader(io.BytesIO(payload))
+                if len(reader.pages) > MAX_PDF_PAGES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"That PDF has more than {MAX_PDF_PAGES} pages. "
+                        "Split it into smaller reports and try again.",
+                    )
+                for page in reader.pages:
+                    text = (page.extract_text() or "").strip()
+                    yield None, text
+                return
+            document = fitz.open(stream=payload, filetype="pdf")
+            if not document.page_count:
+                document.close()
                 raise HTTPException(
                     status_code=422,
                     detail="That PDF has no pages to read.",
                 )
-            # pypdf can rasterise only when an extra backend is present; fall
-            # back to telling the user rather than raising a stack trace.
-            for page in reader.pages[:1]:
-                images = getattr(page, "images", None)
-                if images:
-                    return Image.open(io.BytesIO(images[0].data)).convert("RGB")
-            raise HTTPException(
-                status_code=422,
-                detail="That PDF has no embedded image to read. "
-                "Try uploading a photo of the report instead.",
-            )
+            if document.page_count > MAX_PDF_PAGES:
+                document.close()
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"That PDF has more than {MAX_PDF_PAGES} pages. "
+                    "Split it into smaller reports and try again.",
+                )
+            try:
+                for page in document:
+                    # Coordinate sorting keeps table headings and results on
+                    # the same row for columnar lab PDFs (including Trust Med Lab).
+                    text = page.get_text("text", sort=True).strip()
+                    if len(re.sub(r"\s+", "", text)) >= 30:
+                        yield None, text
+                    else:
+                        pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                        png = pixmap.tobytes("png")
+                        with Image.open(io.BytesIO(png)) as rendered:
+                            yield rendered.convert("RGB"), ""
+            finally:
+                document.close()
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001 - never leak parser internals
@@ -241,8 +276,9 @@ def _first_page_image(payload: bytes) -> Image.Image:
             ) from exc
 
     try:
-        image = Image.open(io.BytesIO(payload))
-        image.load()
+        with Image.open(io.BytesIO(payload)) as image:
+            image.load()
+            yield image.convert("RGB"), ""
     except (UnidentifiedImageError, OSError) as exc:
         raise HTTPException(
             status_code=415,
@@ -250,7 +286,81 @@ def _first_page_image(payload: bytes) -> Image.Image:
             "Upload a JPEG, PNG, or PDF of your report.",
         ) from exc
 
-    return image.convert("RGB")
+
+def _legacy_pdf_image(payload: bytes) -> Image.Image | None:
+    """Keep the original embedded-image PDF OCR route as a fallback candidate."""
+    try:
+        reader = PdfReader(io.BytesIO(payload))
+        if reader.pages:
+            images = getattr(reader.pages[0], "images", None)
+            if images:
+                with Image.open(io.BytesIO(images[0].data)) as image:
+                    return image.convert("RGB")
+    except Exception as exc:  # noqa: BLE001 - the full-page path may still work
+        logger.info("Legacy PDF image extraction unavailable; error=%s", type(exc).__name__)
+    return None
+
+
+def _extract_report(payload: bytes, language: OcrLanguage) -> OcrResult:
+    """Run CPU- and subprocess-bound decode/OCR work outside the event loop."""
+    extracted: list[OcrResult] = []
+    text_pages: list[str] = []
+    for page_number, (image, embedded_text) in enumerate(
+        _report_pages(payload), start=1
+    ):
+        if embedded_text:
+            text_pages.append(f"[Page {page_number}]\n{embedded_text}")
+        elif image is not None:
+            try:
+                page_result = extract_text(image, language=language)
+            finally:
+                image.close()
+            extracted.append(page_result)
+            text_pages.append(f"[Page {page_number}]\n{page_result.text}")
+
+    result = OcrResult(
+        text="\n\n".join(text_pages).strip(),
+        confidence=(
+            round(sum(page.confidence for page in extracted) / len(extracted), 2)
+            if extracted
+            else 100.0
+        ),
+        width=max((page.width for page in extracted), default=0),
+        height=max((page.height for page in extracted), default=0),
+        skew_degrees=(
+            round(sum(page.skew_degrees for page in extracted) / len(extracted), 2)
+            if extracted
+            else 0.0
+        ),
+    )
+
+    # Keep the previous embedded-image OCR route as a fallback candidate for
+    # legacy PDFs. It only replaces the all-pages pass when it finds more rows
+    # (confidence breaks ties).
+    if payload[:5] == b"%PDF-":
+        legacy_image = _legacy_pdf_image(payload)
+        if legacy_image is not None:
+            try:
+                legacy = extract_text(legacy_image, language=language)
+            finally:
+                legacy_image.close()
+            from trends import parse_lab_values, parse_qualitative_lab_values
+
+            def extraction_score(candidate: OcrResult) -> tuple[int, float]:
+                rows = len(parse_lab_values(candidate.text)) + len(
+                    parse_qualitative_lab_values(candidate.text)
+                )
+                return rows, candidate.confidence
+
+            if extraction_score(legacy) > extraction_score(result):
+                result = OcrResult(
+                    text=f"[Page 1 - legacy OCR]\n{legacy.text}\n\n{result.text}".strip(),
+                    confidence=max(legacy.confidence, result.confidence),
+                    width=max(legacy.width, result.width),
+                    height=max(legacy.height, result.height),
+                    skew_degrees=legacy.skew_degrees,
+                )
+    return result
 
 
 @app.post("/upload-report")
@@ -319,10 +429,8 @@ async def upload_report(
             "Try a photo instead of a high-resolution scan.",
         )
 
-    image = _first_page_image(payload)
-
     try:
-        result: OcrResult = extract_text(image, language=language)
+        result = await run_in_threadpool(_extract_report, payload, language)
     except OcrTimeoutError as exc:
         raise HTTPException(
             status_code=504,

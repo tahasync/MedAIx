@@ -57,7 +57,11 @@ class TrendChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 52,
-              interval: maxY - minY,
+              // Use a step wider than the plotted range. fl_chart always adds
+              // both bounds and can also align a regular tick to zero; a
+              // range-sized step therefore produced a third, misleading
+              // value (the axis span) between the real min and max labels.
+              interval: (maxY - minY) * 2,
               getTitlesWidget: (value, meta) {
                 // fl_chart aligns interval ticks to zero and also adds both
                 // data bounds. That can put an interior tick right beside
@@ -92,7 +96,7 @@ class TrendChart extends StatelessWidget {
               // fl_chart for its default interval creates many synthetic day
               // ticks; show only the real endpoints and list every exact
               // report date below the plot instead.
-              interval: maxX - minX,
+              interval: (maxX - minX) * 2,
               getTitlesWidget: (value, meta) {
                 final double edgeTolerance = (maxX - minX) / 10;
                 final bool atStart = (value - minX).abs() <= edgeTolerance;
@@ -135,11 +139,14 @@ class TrendChart extends StatelessWidget {
           ),
         ),
         rangeAnnotations: RangeAnnotations(
-          horizontalRangeAnnotations: series.low != null && series.high != null
+          horizontalRangeAnnotations: series.low != null || series.high != null
               ? <HorizontalRangeAnnotation>[
                   HorizontalRangeAnnotation(
-                    y1: series.low!,
-                    y2: series.high!,
+                    // Open-ended reference ranges (for example HDL >= 40)
+                    // still have a meaningful normal region. Use the visible
+                    // chart edge for the unbounded side.
+                    y1: series.low ?? minY,
+                    y2: series.high ?? maxY,
                     color: c.ok.withValues(alpha: 0.12),
                   ),
                 ]

@@ -4,7 +4,6 @@ Runs against an isolated SQLite file so a local `medaix.db` is never touched.
 """
 
 import io
-import os
 from datetime import date, datetime
 from uuid import uuid4
 
@@ -16,22 +15,6 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import Session
 
-os.environ.setdefault("DATABASE_URL", "sqlite:///./test_medaix.db")
-
-# Order-sensitive, and it must stay above the `database` import below.
-#
-# `database` reads DATABASE_URL at import time, and it loads `api/.env` and the
-# repo-root `.env.local` with override=False. That means the value already in
-# os.environ wins over both files, so this setdefault is what keeps the suite
-# off the real Neon Postgres database instead of creating tables in it.
-#
-# A developer who has DATABASE_URL exported in their shell will still override
-# this line, so the tests then run against whatever that points at. Delete
-# DATABASE_URL from the environment when a green run matters more than a
-# configured local database.
-#
-# Do not move this above the `database` import: doing so lets `.env.local`
-# decide the URL and the tests will write to Neon.
 import database  # noqa: E402
 import ocr as ocr_module  # noqa: E402
 import main as main_module  # noqa: E402
@@ -73,6 +56,17 @@ def test_health_returns_ok(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "database": "sqlite"}
+
+
+def test_production_requires_postgres() -> None:
+    with pytest.raises(RuntimeError, match="requires a PostgreSQL"):
+        main_module.validate_database_configuration(
+            "production", "sqlite:///./medaix.db"
+        )
+
+    main_module.validate_database_configuration(
+        "production", "postgresql://neon-pooler/db"
+    )
 
 
 def test_health_reports_postgres_when_configured(
@@ -240,6 +234,22 @@ def test_upload_report_extracts_and_stores_text(client: TestClient) -> None:
         assert report.user_id == owner.id
     finally:
         stored.close()
+
+
+def test_upload_rejects_pdfs_over_the_page_limit(client: TestClient) -> None:
+    document = main_module.fitz.open()
+    for _ in range(main_module.MAX_PDF_PAGES + 1):
+        document.new_page()
+    payload = document.tobytes()
+    document.close()
+
+    response = client.post(
+        "/upload-report",
+        files={"file": ("large.pdf", payload, "application/pdf")},
+    )
+
+    assert response.status_code == 413
+    assert "20 pages" in response.json()["detail"]
 
 
 @pytest.mark.parametrize("language", ["english", "urdu", "roman_urdu"])
@@ -602,7 +612,7 @@ def test_simplify_replaces_medical_terms() -> None:
     """Given raw OCR text with jargon, when simplified, then terms are reworded."""
     result = simplify_module.simplify_text("Your WBC count is high, and glucose is elevated.")
 
-    assert "white blood cells" in result.simplified_text.lower()
+    assert "white blood cell count" in result.simplified_text.lower()
     assert "blood sugar" in result.simplified_text.lower()
     assert "higher than normal" in result.simplified_text.lower()
     assert result.terms_simplified > 0

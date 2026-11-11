@@ -855,3 +855,25 @@ def test_golden_transcripts_parse_and_title(name: str, payload: tuple[str, str])
     if name.startswith("urine"):
         return
     assert values, f"{name} produced no values"
+
+
+def test_tml_comparison_table_uses_current_results_not_prior_columns() -> None:
+    text = """CBC FOR DENGUE
+TEST REFERENCE RANGE UNIT RESULT RESULT 1026-4298/26-Oct-2026
+Hemoglobin (HB) 13.0 - 17.0 g/dl 13.4 15.4 14.0
+Total RBCs 4.50 - 5.50 10^6luL 4.58 5.08 4.92
+Platelet Count 150.0 - 450.0 10^9/L 315 237 148
+WBC Count (TLC) 4.0 - 11.0 x10^9/l 5.5 2.6 2.3"""
+
+    parsed = parse_lab_values(text)
+
+    assert [(row.marker, row.value) for row in parsed] == [
+        ("Haemoglobin", 13.4),
+        ("Total RBC", 4.58),
+        ("Platelet Count", 315.0),
+        ("WBC (TLC)", 5.5),
+    ]
+
+
+def test_tml_date_collected_is_used_as_report_date() -> None:
+    assert extract_report_date("Date Collected: 07-Nov-2026 7:31 pm") == date(2026, 11, 7)

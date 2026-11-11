@@ -46,7 +46,8 @@ flutter run \
 
 From the Android emulator the host PC is `10.0.2.2`, so use
 `--dart-define=API_BASE_URL=http://10.0.2.2:8000`. On Windows, the repo-root
-`run-app.bat` reads the key from `api/.env` and does this for you.
+`run-app.bat` reads the publishable client config from `api/.env`, writes it to
+a temporary Dart define file, and removes that file after the app exits.
 
 Or at production:
 
@@ -84,6 +85,15 @@ from sleep. See `lib/data/api/api_client.dart`.
 flutter analyze
 flutter test
 ```
+
+## Update dialog and release notes
+
+The home screen checks the latest published GitHub release and displays its
+version and release notes once per app session. The update action opens the
+release APK download in the browser. To prepare a release, match the tag to the
+version in `pubspec.yaml`, add `../release-notes/vX.Y.Z.md`, and use the root
+README release checklist. A local tag does not publish the release or show the
+dialog to installed users; GitHub must publish the signed APK first.
 
 ## Layout
 

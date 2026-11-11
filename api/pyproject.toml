@@ -1,6 +1,6 @@
 [project]
 name = "medaix-api"
-version = "0.1.0"
+version = "0.1.7"
 description = "MedAIx API — clinical decision-support backend (FastAPI)"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -25,8 +25,10 @@ dependencies = [
     # tier for no benefit here.
     "pillow>=11.0.0",
     "numpy>=2.1.0",
-    # PDF reports: render page 1 to an image, then run the same image path.
+    # PDF support: selectable-text extraction plus scanned-page rendering.
     "pypdf>=5.1.0",
+    # Renders every page of scanned PDFs and reads selectable text layers.
+    "pymupdf>=1.24.0,<2.0.0",
     "python-multipart>=0.0.20",
     # Verifies Supabase access tokens (ES256) against the project JWKS.
     "pyjwt[crypto]>=2.10.0",

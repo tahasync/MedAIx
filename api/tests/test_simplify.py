@@ -107,3 +107,28 @@ def test_category_labels_and_names_containing_high_or_low_are_kept() -> None:
     assert "High Density Lipoprotein" in result.simplified_text
     assert result.simplified_text.endswith("Result: Higher than normal")
     assert result.terms_simplified == 1
+
+
+def test_simplify_tml_cbc_report_lists_measured_values() -> None:
+    result = simplify_module.simplify_text(
+        "CBC FOR DENGUE\n"
+        "Hemoglobin (HB) 13.0 - 17.0 g/dl 13.4 15.4 14.0\n"
+        "Total RBCs 4.50 - 5.50 10^6luL 4.58 5.08 4.92\n"
+        "Platelet Count 150.0 - 450.0 10^9/L 315 237 148\n"
+        "WBC Count (TLC) 4.0 - 11.0 x10^9/l 5.5 2.6 2.3"
+    )
+
+    assert "Haemoglobin - 13.4" in result.simplified_text
+    assert "Total RBC - 4.58" in result.simplified_text
+    assert "Platelet Count - 315" in result.simplified_text
+    assert "WBC (TLC) - 5.5" in result.simplified_text
+
+
+def test_simplify_test_catalog_does_not_invent_report_findings() -> None:
+    result = simplify_module.simplify_text(
+        "TEST LIST\n8 BLOOD SUGAR RANDOM/FASTING 500 1 hours\n"
+        "9 BLOOD GROUP 800 1 hours"
+    )
+
+    assert "not a patient's results" in result.simplified_text
+    assert "Blood - 8" not in result.simplified_text

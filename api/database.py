@@ -1,15 +1,13 @@
 """Database engine and session wiring.
 
-Defaults to a local SQLite file for Sprint 1. Set ``DATABASE_URL`` (or
-``NEON_DATABASE_URL`` on Render) to Neon's pooled connection string to move to
-Postgres — the pooled ``-pooler`` host is preferred so a single Render dyno
-doesn't exhaust direct connections.
+Requires ``DATABASE_URL`` or ``NEON_DATABASE_URL`` to point at Postgres. Use
+Neon's pooled ``-pooler`` host so a single Render dyno does not exhaust direct
+connections. SQLite is reserved for isolated tests and is never a runtime
+fallback.
 
-``.env`` files are loaded before the URL is read. Without this the process
-environment is the *only* source, so a developer following the documented
-"copy .env.example to .env" step would silently keep writing to SQLite.
-Real process environment variables always win over the files, so Render's
-dashboard-configured ``NEON_DATABASE_URL`` is never overridden locally.
+Local dotenv files are loaded before the URL is read. Environment variables
+take precedence, so Render's dashboard-configured ``DATABASE_URL`` is never
+overridden by a file in the image.
 """
 
 import logging
@@ -27,9 +25,14 @@ _ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(_ROOT / "api" / ".env", override=False)
 load_dotenv(_ROOT / ".env.local", override=False)
 
-SQLALCHEMY_DATABASE_URL = os.getenv(
-    "DATABASE_URL", os.getenv("NEON_DATABASE_URL", "sqlite:///./medaix.db")
-)
+SQLALCHEMY_DATABASE_URL = (
+    os.getenv("DATABASE_URL") or os.getenv("NEON_DATABASE_URL") or ""
+).strip()
+if not SQLALCHEMY_DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL or NEON_DATABASE_URL must point to PostgreSQL; "
+        "SQLite is reserved for isolated tests."
+    )
 
 # Neon/SQLAlchemy URL normalisation.
 if SQLALCHEMY_DATABASE_URL.startswith("postgres://"):
@@ -47,7 +50,15 @@ if not SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
     # have already been closed on the server side. pool_pre_ping discards those
     # instead of raising an "operational error" on the first real request.
     # recycle stays well under the pooler's idle cut-off for the same reason.
-    engine_kwargs.update(pool_pre_ping=True, pool_recycle=1800)
+    # Keep the free Render instance's connection footprint small while still
+    # allowing a few overlapping report uploads and profile requests.
+    engine_kwargs.update(
+        pool_pre_ping=True,
+        pool_recycle=1800,
+        pool_size=3,
+        max_overflow=2,
+        pool_timeout=10,
+    )
 
 engine = create_engine(SQLALCHEMY_DATABASE_URL, **engine_kwargs)
 # expire_on_commit=False: a request reads back the row it just wrote (the new

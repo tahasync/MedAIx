@@ -14,7 +14,7 @@ MONTH_ABBR = (
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 )  # fmt: skip
-PARSER_VERSION = 3
+PARSER_VERSION = 5
 MONTH_NAMES = (
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
@@ -50,11 +50,18 @@ _SYNONYMS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (r"\bt(?:otal)?\.?\s*cholesterol\s*/\s*hdl(?:\s+cholesterol)?", "Total cholesterol/HDL ratio"),
         (r"\bldl\s*/\s*hdl(?:\s+cholesterol)?", "LDL/HDL ratio"),
         (r"\bvldl(?:\s*-?\s*cholesterol)?\b", "VLDL"),
+        (r"\bdengue\s+ns1(?:\s+ag)?|\bns1\s+ag\b", "Dengue NS1"),
         (r"\balbumin\s*/\s*creatinine\s+ratio\b", "Albumin/creatinine ratio"),
         (r"\brisk\s*ii\b", "Risk II"),
         (r"\brisk\s*i\b", "Risk I"),
         (r"\bldl", "LDL"),
         (r"\bhdl", "HDL"),
+        (r"\b(?:total\s+)?r\.?b\.?c\.?s?(?:\s+count)?\b", "Total RBC"),
+        (r"\bplatelet\s+count\b", "Platelet Count"),
+        (r"\bplatelets\b", "Platelets"),
+        (r"\bw\.?b\.?c\.?\s+count\s*\(\s*t\.?l\.?c\.?\s*\)", "WBC (TLC)"),
+        (r"\bt\.?l\.?c\.?\b", "WBC (TLC)"),
+        (r"\bw\.?b\.?c\.?\b", "WBC"),
         (r"\b(?:c-?reactive\s+protein|crp)(?:\s+.*)?", "CRP"),
         (r"\balpha\s+feto(?:protein)?|\bafp\b", "Alpha Feto Protein"),
         (r"\bck\s*(?:\(\s*total\s*\)|total)|\bcpk\b", "CK Total"),
@@ -96,7 +103,7 @@ _RANGE_BELOW = re.compile(
 )
 _RANGE_ABOVE = re.compile(r"(?:>=|≥|>|more than|above)\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
 _UNIT = re.compile(
-    r"^\s*(?P<unit>%|x?10[*^]\d+/[A-Za-zµμ]+|[A-Za-zµμ][A-Za-zµμ0-9*^.]*(?:/[A-Za-zµμ0-9.*^]+)+|[A-Za-zµμ]+)"
+    r"^\s*(?P<unit>%|x?10[*^]\d+\s*/\s*[A-Za-zµμ]+|x?10[*^]\d+/[A-Za-zµμ]+|10[*^]\d+l?u?l|[A-Za-zµμ][A-Za-zµμ0-9*^.]*(?:/[A-Za-zµμ0-9.*^]+)+|[A-Za-zµμ]+)"
 )
 # Unit words without a "/" or "%" that still count as units.
 _BARE_UNITS = {"fl", "pg", "mmhg", "sec", "min", "mm", "ratio", "index", "iu", "u"}
@@ -109,6 +116,10 @@ _NOISE_FIRST_WORDS = {
     "registered", "name", "age/sex", "collected", "call", "comments",
     "comment", "quantitative", "increased", "moderately", "severely",
 }  # fmt: skip
+_QUALITATIVE_ONLY_FIRST_WORDS = {
+    "negative", "positive", "borderline", "normal", "abnormal", "reactive",
+    "nonreactive", "detected", "absent", "present",
+}
 _SKIP_CANDIDATE = re.compile(
     r"patient|phone|mrn|\blab\s*id\b|\bage\b|\bsex\b|\bdate\b|\bpage\b|"
     r"\bresult\b|\bvisit\b|\bregistered\b|\bname\b|\bcollected\b|"
@@ -129,7 +140,7 @@ def canonical_marker(name: str) -> str:
 _REPORT_DATE_LABELS = (
     re.compile(
         r"\b(?:collection|collected|sampling|sampled|specimen|sample|test|exam(?:ination)?)\s*date\b|"
-        r"\bdate\s+of\s+(?:collection|sampling|sample|specimen|test|exam(?:ination)?)\b|"
+        r"\bdate\s+(?:of\s+)?(?:collection|sampling|sample|specimen|test|exam(?:ination)?|collected|sampled)\b|"
         r"\b(?:collected|sampled)\b",
         re.IGNORECASE,
     ),
@@ -147,7 +158,7 @@ _MONTH_DATE = re.compile(
     r"\b\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|"
     r"Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|"
     r"Nov(?:ember)?|Dec(?:ember)?)\s+(?:19|20)\d{2}\b|"
-    r"\b\d{1,2}[- ](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[- ]\d{2}\b",
+    r"\b\d{1,2}[- ](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[- ](?:\d{2}|(?:19|20)\d{2})\b",
     re.IGNORECASE,
 )
 _NUMERIC_DATE = re.compile(
@@ -179,6 +190,15 @@ def _parse_report_date_token(token: str) -> date | None:
             return date(int(year), month, day)
         except ValueError:
             return None
+
+    four_digit = re.fullmatch(r"(\d{1,2})[- ]([A-Za-z]{3,9})[- ]((?:19|20)\d{2})", token)
+    if four_digit:
+        day, month_name, year = four_digit.groups()
+        for pattern in ("%d %b %Y", "%d %B %Y"):
+            try:
+                return datetime.strptime(f"{day} {month_name} {year}", pattern).date()
+            except ValueError:
+                continue
 
     two_digit = re.fullmatch(r"(\d{1,2})[- ]([A-Za-z]{3,9})[- ](\d{2})", token)
     if two_digit:
@@ -257,6 +277,8 @@ def _unit_and_rest(rest: str) -> tuple[str | None, str]:
     if not match:
         return None, rest
     unit = match.group("unit").rstrip(".")
+    if re.fullmatch(r"10[*^]6l?u?l", unit, re.IGNORECASE):
+        return "10^6/uL", rest[match.end() :]
     # Tesseract can read the report's up/down arrows as a trailing ``1`` or
     # ``t`` and attach that artifact to the unit token (``g/dl1``, ``/uLt``).
     if unit.lower().endswith("/dl1") or unit.lower().endswith("/ult"):
@@ -268,7 +290,7 @@ def _unit_and_rest(rest: str) -> tuple[str | None, str]:
 
 _CANONICAL_UNITS: dict[str, dict[str, str]] = {
     "Haemoglobin": {"g/dl": "g/dL"}, "Haematocrit": {"%": "%"},
-    "Hematocrit": {"%": "%"}, "WBC": {}, "WBC (TLC)": {}, "RBC": {}, "Total RBC": {}, "Platelets": {},
+    "Hematocrit": {"%": "%"}, "WBC": {}, "WBC (TLC)": {}, "RBC": {}, "Total RBC": {}, "Platelets": {}, "Platelet Count": {},
     "MCV": {"fl": "fL"}, "MCH": {"pg": "pg", "%": "pg"},
     "MCHC": {"g/dl": "g/dL", "%": "g/dL"},
     "LDL": {"mg/dl": "mg/dL"}, "HDL": {"mg/dl": "mg/dL"},
@@ -283,14 +305,15 @@ def _canonical_unit(marker: str, unit: str | None) -> tuple[str | None, bool]:
         return unit, False
     normalized = unit.strip().replace("μ", "µ").replace("Μ", "µ")
     compact = normalized.casefold().replace(" ", "")
-    if marker in ("WBC", "WBC (TLC)", "Platelets") and (
+    if marker in ("WBC", "WBC (TLC)", "Platelets", "Platelet Count") and (
         re.fullmatch(r"x?10(?:\^|\*)?3/(?:u|µ)l", compact)
-        or re.fullmatch(r"10(?:\^|\*)?9/l", compact)
+        or re.fullmatch(r"x?10(?:\^|\*)?9/l", compact)
         or compact == "10⁹/l"
     ):
         return "×10³/µL", normalized != "×10³/µL"
     if marker in ("RBC", "Total RBC") and (
         re.fullmatch(r"x?10(?:\^|\*)?6/(?:u|µ)l", compact)
+        or re.fullmatch(r"10(?:\^|\*)?6l?u?l", compact)
         or re.fullmatch(r"10(?:\^|\*)?12/l", compact)
         or compact == "10¹²/l"
     ):
@@ -315,6 +338,8 @@ def _reference_range(
 
 
 def _parse_line(line: str) -> ParsedValue | None:
+    if re.search(r"\bdengue\s+virus\s+ns1\s+ag\b", line, re.IGNORECASE):
+        return None
     if _SKIP_CANDIDATE.search(line):
         return None
     cleaned = _TIME.sub(" ", _DATE.sub(" ", line.replace("|", " ").replace("\t", " ")))
@@ -341,13 +366,16 @@ def _parse_line(line: str) -> ParsedValue | None:
                 "/" in candidate_unit
                 or "%" in candidate_unit
                 or candidate_unit.lower() in _BARE_UNITS
-                or re.fullmatch(r"x?10[*^]\d+", candidate_unit, re.IGNORECASE)
+                or re.fullmatch(r"x?10[*^]\d+(?:l?u?l)?", candidate_unit, re.IGNORECASE)
             ):
                 value_start += unit_match.end()
         after_range = [candidate for candidate in matches if candidate.start() >= value_start]
         if not after_range:
             return None
-        match = after_range[-1]
+        # The first result column is the current report's measured value.
+        # Later numbers may be historical comparison columns, which must not
+        # replace today's result in the report summary or trend series.
+        match = after_range[0]
     else:
         match = first_match
         # If OCR inserts a stray digit/flag before a result, prefer the last
@@ -372,7 +400,7 @@ def _parse_line(line: str) -> ParsedValue | None:
     ):
         return None
     first_word = re.sub(r"[^a-z]", "", name.split()[0].lower())
-    if first_word in _NOISE_FIRST_WORDS:
+    if first_word in _NOISE_FIRST_WORDS or first_word in _QUALITATIVE_ONLY_FIRST_WORDS:
         return None
 
     raw_value = "".join(match.group(0).split())
@@ -445,6 +473,9 @@ def parse_lab_values(text: str | None) -> list[ParsedValue]:
 
 
 def _looks_like_analyte_name(line: str) -> bool:
+    if re.search(r"\bdengue\s+virus\s+ns1\s+ag\b", line, re.IGNORECASE):
+        # This is a graph caption on the Trust Med Lab ELISA page, not a result row.
+        return False
     if _SKIP_CANDIDATE.search(line):
         return False
     letters = re.sub(r"[^A-Za-z]", "", line)

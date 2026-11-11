@@ -70,6 +70,7 @@ tool/out/
 # ---- Neon CLI (local tooling) ----
 # .neon holds link state; .env.local is already covered by .env.*.
 node_modules/
+.uv-cache/
 .neon/package.json
 .neon/package-lock.json
 # neon.ts is written by `neon link`/`neon deploy` and currently only wraps an
