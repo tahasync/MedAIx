@@ -74,7 +74,15 @@ jobs:
             echo "::error::Add the Render deploy hook as a repository secret to fix this."
             exit 1
           fi
-          curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
+          # PowerShell clipboard piping can leave CR/LF or surrounding spaces
+          # in a secret. Normalize those harmless copy artifacts, then reject
+          # anything that is not a Render deploy hook without printing it.
+          hook_url="$(printf '%s' "$RENDER_DEPLOY_HOOK_URL" | tr -d '\r\n' | sed -e 's/^[[:space:]"]*//' -e 's/[[:space:]"]*$//')"
+          if [[ ! "$hook_url" =~ ^https://api\.render\.com/deploy/srv[^/?[:space:]]+\?[^[:space:]]+$ ]]; then
+            echo "::error::RENDER_DEPLOY_HOOK_URL is malformed. Copy the service Deploy Hook URL from Render and replace this repository secret."
+            exit 1
+          fi
+          curl --fail --silent --show-error --location --request POST --url "$hook_url"
           echo "Deploy hook triggered."
 
       - name: Verify deployed API health

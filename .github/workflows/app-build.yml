@@ -41,7 +41,9 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ vars.FLUTTER_VERSION || '3.44.9' }}
+          # Match the repository's installed SDK that generated pubspec.lock;
+          # older SDKs rewrite dependency versions and fail the lockfile check.
+          flutter-version: ${{ vars.FLUTTER_VERSION || '3.50.1' }}
           channel: stable
           cache: true
 
