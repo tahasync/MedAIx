@@ -17,9 +17,11 @@ accepted so older clients keep working.
 """
 
 from datetime import date, datetime
+import math
 
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
     ValidationError,
     field_validator,
@@ -97,6 +99,8 @@ def normalise_sex(value: str | None) -> str | None:
 
 
 class ConsentUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     terms: bool | None = None
     health_data: bool | None = None
 
@@ -109,6 +113,8 @@ class ConsentUpdate(BaseModel):
 
 class ProfileUpdate(BaseModel):
     """Partial update: only the fields the client sent are applied."""
+
+    model_config = ConfigDict(extra="forbid")
 
     name: str | None = None
     date_of_birth: date | None = None
@@ -167,6 +173,13 @@ class ProfileUpdate(BaseModel):
     @classmethod
     def trim_text(cls, value: str | None) -> str | None:
         return value.strip() if value is not None else None
+
+    @field_validator("height_cm", "weight_kg", "weight", "height")
+    @classmethod
+    def finite_measurement(cls, value: float | None) -> float | None:
+        if value is not None and not math.isfinite(value):
+            raise ValueError("Enter a finite measurement.")
+        return value
 
     @field_validator("pregnancy_status")
     @classmethod

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # MedAIx API image (Sprint 2: OCR upload + plain-language simplification +
-# profile storage + Supabase-verified sign-in).
+# profile storage + Firebase-verified sign-in).
 #
 # Why Docker instead of a native Render build command: the API shells out to the
 # Tesseract binary (via pytesseract), and Tesseract is NOT part of Render's
@@ -14,11 +14,8 @@
 #
 # Runtime configuration (all read from the environment, none baked in):
 #   DATABASE_URL / NEON_DATABASE_URL  required pooled Neon Postgres URL
-#   SUPABASE_URL                      public project URL; auth.py verifies
-#                                     access tokens against its JWKS. Only the
-#                                     public key set is fetched: the publishable
-#                                     key, secret key and JWT secret are never
-#                                     needed here and must not be set.
+#   FIREBASE_PROJECT_ID               public Firebase project ID used to
+#                                     validate Firebase ID tokens.
 #   PORT                              injected by Render; 8000 for local runs
 
 FROM python:3.12-slim
@@ -48,7 +45,7 @@ WORKDIR /app
 #                              image) so the runtime venv survives on its own
 #   UV_PROJECT_ENVIRONMENT     fixed, known venv path referenced by the CMD
 #   PYTHONPATH=/app            make `main` (and auth/database/models/ocr/
-#                              profile/simplify) importable without installing
+#                              profiles/simplify) importable without installing
 #                              the flat-layout project wheel
 #   PYTHONUNBUFFERED=1         log lines reach Render's log stream immediately
 #   PORT                       Render injects the port; 8000 for local runs
@@ -67,8 +64,16 @@ RUN uv sync --frozen --no-dev --no-install-project \
     && uv cache clean
 
 # Application code. .dockerignore keeps .env, databases, tests, samples and
-# caches out of the context, so nothing secret or bulky lands in the image.
+# caches out of the context. The small, reviewed classifier JSON artifacts are
+# committed explicitly and copied with the API for the opt-in endpoints.
 COPY . .
+
+# Fail during image build if the pinned SciSpaCy model or one of the small
+# MedAIx research models is missing. The classifiers remain disabled by
+# default and are not used to explain patient reports.
+RUN .venv/bin/python -c "import spacy; spacy.load('en_core_sci_sm')" \
+    && test -s local_models/anemia_screening.json \
+    && test -s local_models/dengue_screening.json
 
 # Run as an unprivileged user. Production requires Neon/PostgreSQL and writes no
 # report data to the container filesystem.

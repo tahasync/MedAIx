@@ -1,7 +1,7 @@
 """SQLAlchemy models for MedAIx.
 
-Structured rows only — report images and medicine photos belong in Supabase
-Storage, not Postgres (Neon's free tier is 0.5 GB).
+Structured app records live in Neon PostgreSQL. Uploaded report files are
+processed by the API; the report table stores extracted content and metadata.
 """
 
 from datetime import UTC, datetime
@@ -37,7 +37,13 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
+    # Keep provider-specific columns during the expand/contract transition so
+    # old API instances can still read their rows while Firebase rolls out.
     supabase_uid = Column(String, unique=True, index=True, nullable=False)
+    firebase_uid = Column(String, unique=True, index=True, nullable=True)
+    # Provider-neutral identity key. Nullable during migration for compatibility
+    # with a database still shared by old and new API versions.
+    auth_uid = Column(String, unique=True, index=True, nullable=True)
     name = Column(String, nullable=True)
     email = Column(String, nullable=True)
     # Legacy Sprint 2 columns. ``weight`` is ``weight_kg`` and ``height`` is
@@ -76,7 +82,7 @@ class Report(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     # Nullable so rows uploaded before sign-in still load. New uploads set this
-    # from the verified Supabase user. A missing owner is treated as not found.
+    # from the verified Firebase user. A missing owner is treated as not found.
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     image_path = Column(String, nullable=True)
     original_text = Column(Text, nullable=True)
@@ -97,10 +103,14 @@ class Report(Base):
     parse_note = Column(String, nullable=True)
     parser_version = Column(Integer, nullable=True)
     content_hash = Column(String(64), nullable=True)
+    upload_bytes = Column(Integer, nullable=True)
     uploaded_at = Column(DateTime, default=utc_now)
     processed_at = Column(DateTime, default=utc_now)
 
     __table_args__ = (
+        # Covers the patient's report list, trend reads, and daily-upload
+        # window without scanning all reports across every account.
+        Index("ix_reports_user_uploaded_at", "user_id", "uploaded_at"),
         Index(
             "uq_reports_user_client_upload_id",
             "user_id",

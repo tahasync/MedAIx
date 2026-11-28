@@ -10,6 +10,12 @@ import pytest
 
 import simplify as simplify_module
 
+
+def test_simplifier_loads_the_scipacy_biomedical_pipeline() -> None:
+    assert simplify_module._NLP.meta["name"] == "core_sci_sm"
+    assert "ner" in simplify_module._NLP.pipe_names
+    assert "parser" in simplify_module._NLP.pipe_names
+
 _TERM_SETS = [
     ("Leukocytes 11.2", "white blood cells (fight infection)", "11.2"),
     ("Erythrocytes 4.8", "red blood cells (carry oxygen)", "4.8"),
@@ -35,6 +41,22 @@ _TERM_SETS = [
     ("Vitamin D 10.9 ng/mL Deficient", "too low", "10.9"),
 ]
 
+_REPORT_TYPES = [
+    ("cbc_1", "Haemoglobin 13.8 g/dL. Complete blood count", "cbc"),
+    ("lipid_1", "Total cholesterol 198 mg/dL. Lipid profile", "lipid"),
+    ("metabolic_1", "Metabolic panel. Fasting glucose 96 mg/dL", "metabolic"),
+    ("liver_1", "ALT 32 U/L. Liver function test", "liver"),
+    ("hba1c_1", "HbA1c 5.6 %", "glucose"),
+    ("thyroid_1", "TSH 2.1 mIU/L", "thyroid"),
+    ("renal_1", "Renal function test. Creatinine 0.9 mg/dL", "renal"),
+    ("urine_1", "Urine protein Negative", "urine"),
+    ("stool_1", "Complete stool analysis", "stool"),
+    ("dengue_1", "Dengue NS1 antigen Positive", "dengue"),
+    ("hormone_1", "Hormone profile", "hormone"),
+    ("genetics_1", "Genetic panel", "genetics"),
+    ("culture_1", "Culture and sensitivity", "culture"),
+]
+
 
 @pytest.mark.parametrize(("raw", "expected", "number"), _TERM_SETS)
 def test_term_set_is_rewritten_without_changing_numbers(
@@ -48,6 +70,32 @@ def test_term_set_is_rewritten_without_changing_numbers(
     assert result.terms_simplified >= 1
     if number is not None:
         assert number in result.simplified_text
+
+
+@pytest.mark.parametrize(("name", "raw", "expected_type"), _REPORT_TYPES)
+def test_spacy_recognizes_report_types_in_existing_local_fixtures(
+    name: str,
+    raw: str,
+    expected_type: str,
+) -> None:
+    assert expected_type in simplify_module._matched_report_types(raw), name
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "Blood glucose", "HbA1C", "Systolic BP", "Diastolic BP", "LDL", "HDL",
+        "Triglycerides", "Haemoglobin", "MCV",
+    ],
+)
+def test_spacy_matches_health_marker_dataset_columns(marker: str) -> None:
+    doc = simplify_module._NLP.make_doc(marker)
+    matched_terms = {
+        simplify_module._NLP.vocab.strings[match_id]
+        for match_id, _, _ in simplify_module._TERM_MATCHER(doc)
+    }
+
+    assert matched_terms, marker
 
 
 def test_each_term_is_explained_exactly_once() -> None:
@@ -115,13 +163,29 @@ def test_simplify_tml_cbc_report_lists_measured_values() -> None:
         "Hemoglobin (HB) 13.0 - 17.0 g/dl 13.4 15.4 14.0\n"
         "Total RBCs 4.50 - 5.50 10^6luL 4.58 5.08 4.92\n"
         "Platelet Count 150.0 - 450.0 10^9/L 315 237 148\n"
-        "WBC Count (TLC) 4.0 - 11.0 x10^9/l 5.5 2.6 2.3"
+        "WBC Count (TLC) 4.0 - 11.0 x10^9/l 5.5 2.6 2.3\n"
+        "UAN # 03-363-444-786 Cell: 0320-8851886"
     )
 
     assert "Haemoglobin - 13.4" in result.simplified_text
     assert "Total RBC - 4.58" in result.simplified_text
     assert "Platelet Count - 315" in result.simplified_text
     assert "WBC (TLC) - 5.5" in result.simplified_text
+    assert "UAN" not in result.simplified_text
+    assert "03-363-444-786" not in result.simplified_text
+
+
+def test_cbc_summary_keeps_differential_rows_past_the_first_ten() -> None:
+    result = simplify_module.simplify_text(
+        "HAEMATOLOGY REPORT\n"
+        "Haemoglobin 10.5 g/dL\nWBC 13.0\nTotal RBC 4.03\n"
+        "HCT (PVC) 35.0 %\nMCV 86.8 fL\nMCH 26.8 pg\nMCHC 30.9\n"
+        "Platelets 331\nNeutrophils 65 %\nLymphocytes 31 %\n"
+        "Monocytes 2 %\nEosinophils 2 %"
+    )
+
+    assert "Monocytes - 2" in result.simplified_text
+    assert "Eosinophils - 2" in result.simplified_text
 
 
 def test_simplify_test_catalog_does_not_invent_report_findings() -> None:
@@ -131,4 +195,5 @@ def test_simplify_test_catalog_does_not_invent_report_findings() -> None:
     )
 
     assert "not a patient's results" in result.simplified_text
+    assert "not patient results" in result.note
     assert "Blood - 8" not in result.simplified_text

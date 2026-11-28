@@ -14,6 +14,10 @@ venv/
 *.egg-info/
 api/.tessdata/
 api/local_models/
+!api/local_models/
+api/local_models/*
+!api/local_models/anemia_screening.json
+!api/local_models/dengue_screening.json
 reports_unzipped/
 _live.png
 
@@ -29,6 +33,9 @@ app/.flutter-plugins-dependencies
 app/build/
 # Gradle writes its problems report here, outside app/build/.
 app/android/build/
+**/.gradle/
+**/captures/
+**/.cxx/
 app/.packages
 app/.pub-cache/
 app/.pub/
@@ -52,6 +59,10 @@ Thumbs.db
 *.pem
 app/android/key.properties
 app/android/app/keystore.jks
+app/android/app/google-services.json
+app/ios/Runner/GoogleService-Info.plist
+**/*serviceAccount*.json
+**/firebase-adminsdk*.json
 
 # ---- Local logs & verification artifacts ----
 # Written by local dev/test shells; never part of the repo.
@@ -71,8 +82,16 @@ tool/out/
 # .neon holds link state; .env.local is already covered by .env.*.
 node_modules/
 .uv-cache/
+.codex-temp/
+.codex/
+.agents/
 .neon/package.json
 .neon/package-lock.json
 # neon.ts is written by `neon link`/`neon deploy` and currently only wraps an
 # empty defineConfig({}), so there is nothing in it worth versioning.
 neon.ts
+
+# ---- Local Firebase CLI and emulator output ----
+app/.firebase/
+firepit-log.txt
+skills-lock.json

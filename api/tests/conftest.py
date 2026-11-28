@@ -12,11 +12,13 @@ from uuid import uuid4
 _TEST_DATABASE_PATH = Path(tempfile.gettempdir()) / f"medaix-test-{uuid4().hex}.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DATABASE_PATH.as_posix()}"
 os.environ["ENV"] = "test"
+os.environ["FIREBASE_PROJECT_ID"] = "tahasyncmedaix"
 
 import database as database_module  # noqa: E402
 import pytest
 
 import ocr as ocr_module
+import main as main_module
 
 
 def _remove_test_database() -> None:
@@ -42,3 +44,12 @@ def _reset_ocr_caches() -> None:
     """
     ocr_module._TESSERACT_READY = False
     ocr_module._installed_languages.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_process_local_rate_limits() -> None:
+    """Keep rate-limit state isolated between tests."""
+    with main_module._RATE_LIMITER._lock:
+        main_module._RATE_LIMITER._buckets.clear()
+    with main_module._FAILED_AUTH_LOCK:
+        main_module._FAILED_AUTH.clear()

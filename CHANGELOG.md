@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.8 — 2026-11-29
+
+- Improve the in-app update dialog with readable release-note formatting,
+  installed and available version labels, direct APK download, and a
+  **Remind me later** action.
+- Normalize CBC result units for platelet and total WBC trend charts, including
+  OCR variants and reports where the printed unit is missing.
+- Use Firebase Authentication with Neon-backed account data, including account
+  deletion and Firebase token verification.
+- Improve OCR, biomedical parsing, report history, and app settings flows.
+
+See [`release-notes/v1.0.8.md`](release-notes/v1.0.8.md) for the user-facing
+release notes.
+
 ## 0.1.7 — 2026-11-11
 
 - Improve OCR backend responsiveness by running image/PDF OCR outside the ASGI

@@ -64,6 +64,53 @@ def test_parser_reads_marker_value_unit_and_range() -> None:
     assert (parsed.raw_low, parsed.raw_high) == ("12.0", "16.0")
 
 
+@pytest.mark.parametrize(
+    ("printed", "canonical"),
+    [
+        ("Dansite (Strip)", "Specific gravity"),
+        ("pH (Strip)", "Urine pH"),
+        ("Eritrosit (Strip)", "Urine RBC"),
+        ("Lökosit (Strip)", "Urine WBC"),
+        ("Glukoz (Strip)", "Urine glucose"),
+        ("Trombosit", "Platelet Count"),
+        ("Nötrofil%", "Neutrophils"),
+        ("PLT", "Platelet Count"),
+        ("WBCs", "WBC"),
+        ("Red Cell Count", "Total RBC"),
+        ("Total Leukocyte Count", "WBC"),
+    ],
+)
+def test_parser_normalizes_turkish_lab_template_names(
+    printed: str, canonical: str
+) -> None:
+    assert canonical_marker(printed) == canonical
+
+
+def test_parser_reads_turkish_urine_strip_results() -> None:
+    parsed = parse_lab_values(
+        "pH (Strip) 6.0 5.0-8.0\n"
+        "Dansite (Strip) 1.020 1.005-1.030\n"
+        "Glukoz (Strip) 0 mg/dL 0-15"
+    )
+    assert [(row.marker, row.value) for row in parsed] == [
+        ("Urine pH", 6.0),
+        ("Specific gravity", 1.02),
+        ("Urine glucose", 0.0),
+    ]
+
+
+def test_parser_handles_empty_unit_column_before_turkish_urine_reference_ranges() -> None:
+    parsed = parse_lab_values(
+        "pH (Strip) 6 - 5-9\n"
+        "Dansite (Strip) 1.02 - 1.010-1.030"
+    )
+
+    assert [(row.marker, row.value, row.low, row.high) for row in parsed] == [
+        ("Urine pH", 6.0, 5.0, 9.0),
+        ("Specific gravity", 1.02, 1.010, 1.030),
+    ]
+
+
 def test_parser_reads_pakistani_cbc_range_unit_result_column_order() -> None:
     text = """HAEMATOLOGY REPORT
 TEST REFERENCE RANGE UNIT RESULT
@@ -125,6 +172,28 @@ Eosinophils 01 - 06 % 02"""
         "WBC 4 - 11 x10^3/uLt 13.0"
     )
     assert [row.unit for row in flagged] == ["g/dL", "×10³/µL"]
+
+
+def test_parser_handles_tml_ocr_unit_confusions_and_history_columns() -> None:
+    parsed = parse_lab_values(
+        "Hemoglobin (HB) 13.0 - 17.0 gidl 13.4 15.4 14.0\n"
+        "Total RBCs 4.50 - 5.50 10*6luL. 4.58 5.08 4.92\n"
+        "Platelet Count 150.0 - 450.0 10°9/L 315 237 148\n"
+        "WBC Count (TLC) 40 - 11.0 x1049/1 5.5 2.6 2.3"
+    )
+
+    assert [(row.marker, row.value) for row in parsed] == [
+        ("Haemoglobin", 13.4),
+        ("Total RBC", 4.58),
+        ("Platelet Count", 315.0),
+        ("WBC (TLC)", 5.5),
+    ]
+    assert [(row.low, row.high) for row in parsed] == [
+        (13.0, 17.0),
+        (4.5, 5.5),
+        (150.0, 450.0),
+        (4.0, 11.0),
+    ]
 
 
 def test_parser_does_not_treat_range_first_bounds_as_a_result_when_result_is_missing() -> None:
@@ -345,6 +414,57 @@ def test_candidate_count_ignores_ocr_age_date_and_phone_fragments() -> None:
 
     assert summary["values_read"] == 1
     assert summary["values_expected"] == 1
+
+
+def test_uan_footer_phone_is_not_a_lab_result_or_trend() -> None:
+    footer = "UAN # 03-363-444-786 Cell: 0320-8851886"
+    text = (
+        "Platelet Count 150 - 450 10^9/L 315\n"
+        "WBC Count (TLC) 4.0 - 11.0 x10^9/L 5.5\n"
+        f"{footer}"
+    )
+
+    assert [value.marker for value in parse_lab_values(text)] == [
+        "Platelet Count",
+        "WBC (TLC)",
+    ]
+    summary = summarise_report(text)
+    assert summary["values_read"] == 2
+    assert summary["values_expected"] == 2
+
+    result = build_risk_trends(
+        _user(),
+        [
+            _report(1, 1, text),
+            _report(2, 2, text.replace("315", "300").replace("5.5", "5.2")),
+        ],
+        now=NOW,
+    )
+    assert "UAN" not in {trend["marker"] for trend in result["trends"]}
+
+
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "U.A.N. No: 03-363-444-786",
+        "U A N # 03-363-444-786",
+        "Mob: 0320-8851886",
+        "WhatsApp: 0320-8851886",
+        "Contact Number: 0320-8851886",
+    ],
+)
+def test_contact_footer_variants_are_not_parsed_as_lab_results(footer: str) -> None:
+    text = f"Platelet Count 150 - 450 10^9/L 315\n{footer}"
+
+    assert [value.marker for value in parse_lab_values(text)] == ["Platelet Count"]
+    assert summarise_report(text)["values_expected"] == 1
+
+
+def test_contact_footer_filter_keeps_red_cell_count_analyte() -> None:
+    [value] = parse_lab_values("Red Cell Count 4.58 x10^6/uL 4.5-5.5")
+
+    assert value.marker == "Total RBC"
+    assert value.value == 4.58
 
 
 def test_parser_rejects_unknown_marker_and_unanchored_ocr_number() -> None:
@@ -872,6 +992,80 @@ WBC Count (TLC) 4.0 - 11.0 x10^9/l 5.5 2.6 2.3"""
         ("Total RBC", 4.58),
         ("Platelet Count", 315.0),
         ("WBC (TLC)", 5.5),
+    ]
+
+
+def test_tml_scan_replacement_glyph_in_superscript_units_keeps_result_column() -> None:
+    text = """Hemoglobin (HB) 13.0 - 17.0 g/dl 15.4 14.0
+Total RBCs 4.50 - 5.50 10�6luL. 5.08 4.92
+Platelet Count 150.0 - 450.0 10�9/L 237 148
+WBC Count (TLC) 40 - 11.0 x10�9 2.6 23 3.3"""
+
+    parsed = parse_lab_values(text)
+
+    assert [(row.marker, row.value) for row in parsed] == [
+        ("Haemoglobin", 15.4),
+        ("Total RBC", 5.08),
+        ("Platelet Count", 237.0),
+        ("WBC (TLC)", 2.6),
+    ]
+    assert [row.unit for row in parsed] == [
+        "g/dL",
+        "×10⁶/µL",
+        "×10³/µL",
+        "×10³/µL",
+    ]
+    assert all(row.unit_corrected for row in parsed)
+
+
+def test_tml_scan_uses_recognized_cbc_units_when_ocr_drops_unit_column() -> None:
+    parsed = parse_lab_values(
+        "Hemoglobin (HB) 13.0 - 17.0 15.4\n"
+        "Total RBCs 4.50 - 5.50 5.08\n"
+        "Platelet Count 150.0 - 450.0 237\n"
+        "WBC Count (TLC) 4.0 - 11.0 2.6"
+    )
+
+    assert [row.unit for row in parsed] == [
+        "g/dL",
+        "×10⁶/µL",
+        "×10³/µL",
+        "×10³/µL",
+    ]
+    assert all(row.unit_corrected for row in parsed)
+
+
+def test_scispacy_unit_matcher_recognizes_common_cbc_unit_aliases() -> None:
+    from simplify import scispacy_unit_match
+
+    assert scispacy_unit_match("g/dL") == "UNIT_G_DL"
+    assert scispacy_unit_match("10%6IuL") == "UNIT_RBC"
+    assert scispacy_unit_match("x10º9/1") == "UNIT_COUNT"
+
+
+def test_tml_scan_pair_builds_platelet_and_tlc_trends_from_current_results() -> None:
+    earlier = _report(
+        1,
+        10,
+        "Date Collected: 26-Oct-2026\n"
+        "Platelet Count 150.0 - 450.0 10^9/L 237 148 141\n"
+        "WBC Count (TLC) 4.0 - 11.0 x10^9/L 2.6 2.3 3.3",
+    )
+    later = _report(
+        2,
+        11,
+        "Date Collected: 07-Nov-2026\n"
+        "Platelet Count 150.0 - 450.0 10^9/L 315 237 148\n"
+        "WBC Count (TLC) 4.0 - 11.0 x10^9/L 5.5 2.6 2.3",
+    )
+
+    result = build_risk_trends(_user(), [later, earlier], now=NOW)
+
+    assert [point["value"] for point in _trend(result, "Platelet Count")["points"]] == [237.0, 315.0]
+    assert [point["value"] for point in _trend(result, "WBC (TLC)")["points"]] == [2.6, 5.5]
+    assert [point["date"] for point in _trend(result, "Platelet Count")["points"]] == [
+        "2026-10-26",
+        "2026-11-07",
     ]
 
 

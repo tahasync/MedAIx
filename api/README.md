@@ -1,23 +1,37 @@
 # MedAIx API
 
 FastAPI backend for MedAIx. The Sprint 5 integration connects retry-safe report
-upload/OCR, deterministic simplification, account-scoped profile and report
+upload/OCR, SciSpaCy-backed biomedical parsing with deterministic glossary simplification, account-scoped profile and report
 storage, rule-based numeric trends, and wellness logging. OCR supports English,
 Urdu script, and Roman Urdu inputs.
 
 ## Endpoints
 
-All routes except `/health` need `Authorization: Bearer <Supabase access token>`.
+### NLP simplification
+
+`simplify.py` loads SciSpaCy's `en_core_sci_sm` biomedical pipeline locally for
+biomedical tokenization, sentence boundaries and entity recognition. The
+reviewed medical glossary and deterministic report rules still control
+patient-facing wording; values, units and reference ranges are preserved
+without model generation. Report-type matching covers local fixtures for CBC,
+lipid, liver, glucose/HbA1c, thyroid, renal, urine, stool, dengue, hormone,
+genetics and culture reports. Urine/stool OCR label recovery continues to use
+the separate local character n-gram model; the experimental anemia and dengue
+classifiers are not used to generate report explanations. Install the pinned
+SciSpaCy stack with `uv sync --dev`.
+
+All routes except `/health` need `Authorization: Bearer <Firebase ID token>`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| GET | `/health` | Liveness plus which database backend is configured |
+| GET | `/health` | Minimal liveness status; the configured database is disclosed only outside production |
 | POST | `/upload-report` | OCR a report image/PDF (`file`, optional `language`, optional `upload_id`) and store the text. Reusing `upload_id` safely returns the same report after an ambiguous client retry. |
 | POST | `/simplify-report` | `{"report_id": n}` → plain-language version of a stored report |
 | GET | `/reports` | The signed-in user's reports, newest first |
 | GET | `/profile` | Questionnaire answers + `onboarding_complete` |
 | PUT | `/profile` | Partial update: only the keys sent change (see below) |
 | DELETE | `/profile` | Clears every health answer, consent and stored reports; name/email stay |
+| DELETE | `/account` | Requires recent Firebase authentication (five minutes); deletes this user's API rows before the client removes the Firebase sign-in |
 | GET | `/risk-trends` | Lab values parsed from every report, grouped per marker, with rule-based alerts |
 | GET/POST | `/wellness/log` | Read daily totals or add an idempotent, account-scoped wellness entry |
 
@@ -48,8 +62,9 @@ values are echoed exactly as OCR printed them.
 ### OCR and report summaries
 
 OCR first uses Tesseract's single-column layout. Sparse or low-confidence pages
-get a second local layout pass; the API keeps the pass with more validated lab
-rows, then confidence as a tie-breaker. Trend coverage counts validated result
+retry with uniform-block layout and, when those passes still recover few
+validated rows, sparse-text layout. The API keeps the pass with more validated
+lab rows, then confidence as a tie-breaker. Trend coverage counts validated result
 rows and recognized missing-value rows, not arbitrary digits from dates,
 ages, phone numbers, or page fragments. Explicit qualitative outcomes count
 toward report coverage but remain separate from numeric trend values.
@@ -57,8 +72,9 @@ toward report coverage but remain separate from numeric trend values.
 Selectable PDF text is read on every page. Scanned PDF pages are rendered and
 OCRed one at a time so a report does not keep all page bitmaps in memory. CPU
 and Tesseract work runs in a worker thread rather than blocking the async HTTP
-loop. Uploads are limited to 12 MB and 20 PDF pages; split longer documents
-before uploading.
+loop. Uploads are limited to 12 MB, 20 PDF pages, and 256 KiB of extracted
+UTF-8 text per report; each account can store up to 200 reports and upload
+48 MiB per day. Split longer or text-heavy documents before uploading.
 
 Urine and stool summaries use a small offline character n-gram classifier to
 match noisy OCR labels against an allowlist. It does not generate prose or
@@ -109,15 +125,13 @@ cd api
 .venv\Scripts\python scripts\train_dengue_model.py 'C:\path\to\dataset.csv'
 ```
 
-The experimental `POST /experimental/dengue-screening` endpoint is disabled by
-default. It requires authentication, an explicit
-`MEDAIX_DENGUE_SCREENING_ENABLED=true` server setting, and the local model
-artifact. It returns only an uncalibrated model score and an out-of-training-
-range notice; it is not a diagnosis, clinical risk tier, or treatment advice.
-The dataset's source and redistribution license have not been verified, and
-this model has no external clinical validation. Do not enable it for patient
-care or include its artifact in a public build. This endpoint is research/demo
-only, must remain off in production, and is never wired into the Flutter app.
+The small trained artifact is included in the API image for the opt-in
+`POST /experimental/dengue-screening` endpoint. The endpoint remains disabled
+by default and requires authentication plus an explicit
+`MEDAIX_DENGUE_SCREENING_ENABLED=true` server setting. It returns only an
+uncalibrated model score and an out-of-training-range notice; it is not a
+diagnosis, clinical risk tier, or treatment advice. It is research/demo only,
+is never wired into the Flutter app, and must remain disabled for patient care.
 
 For the supplied 989-row CSV, the stratified holdout result was ROC-AUC 0.924,
 recall 0.961, specificity 0.725, and Brier score 0.099. Five-fold cross-
@@ -135,8 +149,9 @@ cd api
 .venv\Scripts\python scripts\train_anemia_model.py 'D:\Fyp\Fyp material\DataSets\anemia.csv'
 ```
 
-This creates the ignored `api/local_models/anemia_screening.json` artifact and
-reports a stratified holdout plus five-fold cross-validation. The model excludes
+This writes `api/local_models/anemia_screening.json` and reports a stratified
+holdout plus five-fold cross-validation. The checked-in artifact is packaged in
+the API image; the endpoint remains disabled by default. The model excludes
 `Gender` because the dataset's binary encoding is undocumented. Its experimental
 `POST /experimental/anemia-screening` endpoint is separately disabled by
 default; it requires authentication and `MEDAIX_ANEMIA_SCREENING_ENABLED=true`.
@@ -150,8 +165,9 @@ measurements without a verified outcome target, while `Train/` and `Test/`
 contain report images without paired ground-truth transcriptions. These can
 support an unlabeled OCR compatibility review, but cannot produce supervised
 accuracy or train a new OCR model until verified labels are provided. Dataset
-provenance and redistribution rights also need confirmation before any artifact
-is included in a public build.
+provenance and redistribution rights should be confirmed before enabling the
+hosted experimental endpoints. Neither model is part of the report or trend
+pipeline.
 
 For the supplied 1,421-row anemia CSV, the internal holdout ROC-AUC was 0.968,
 recall 0.887, specificity 0.888, and Brier score 0.097. Five-fold mean ROC-AUC
@@ -166,14 +182,27 @@ manual `venv` — dependencies are declared in `pyproject.toml` and locked in
 
 ## Setup
 
+On Windows, install `uv` once if it is not already available, then use the
+project setup script. It installs Python 3.12 and syncs the locked dependencies;
+it also recreates `.venv` when it points to a Python install from another PC.
+
+```powershell
+winget install --id astral-sh.uv -e
+# Open a new PowerShell window after installation.
+.\api\setup_windows.ps1
+```
+
+On macOS or Linux, install `uv` using the instructions at
+<https://docs.astral.sh/uv/getting-started/installation/>, then run:
+
 ```bash
 cd api
 uv sync --dev
 ```
 
 Before starting the API, configure the pooled Neon `DATABASE_URL` and
-`SUPABASE_URL` in `api/.env` or the repo-root `.env.local`. On Windows,
-`backend.bat` verifies the configured database is PostgreSQL before starting.
+`FIREBASE_PROJECT_ID` in `api/.env` or the repo-root `.env.local`. On Windows,
+`api.bat` verifies the configured database is PostgreSQL before starting.
 
 ### OCR language data
 
@@ -199,8 +228,8 @@ On Windows, install Tesseract, then run this from the `api` directory:
 The script copies the existing English model and downloads the Urdu model into
 an ignored project-local `.tessdata` directory, so it does not need to write to
 `Program Files`. English and Roman Urdu continue to use the English model.
-For the existing Render service, set its Build Command to the value shown in
-the deployment table below so the hosted instance installs both models too. (See "Deploying to Render": the service now runs as a Docker image that bakes in Tesseract + both traineddata packs.)
+The Render service uses the repo-root `render.yaml` and `api/Dockerfile`, which
+installs Tesseract and both language packs into the deployed image.
 
 ## Run
 
@@ -232,8 +261,8 @@ Only automated tests use an isolated temporary SQLite file.
 3. repo-root `.env.local` (where `neon link` / `neon env pull` write)
 4. Startup fails with a configuration error if none is set.
 
-Store report images and medicine photos in Supabase Storage, not Postgres —
-Neon's free tier is 0.5 GB and structured rows are what belong there.
+Report uploads are processed by the API and report text is stored in Neon
+Postgres. Firebase Storage is not currently configured in this app.
 
 ### Which database is production actually using?
 
@@ -241,28 +270,25 @@ Neon's free tier is 0.5 GB and structured rows are what belong there.
 curl -s https://medaix.onrender.com/health
 ```
 
-```json
-{"status": "ok", "database": "postgres"}
-```
-
-`database: "sqlite"` means the deployed service is writing to a throwaway disk.
-The value is derived from the configured URL and never opens a connection, so it
-stays cheap enough for the keep-alive ping to hit.
+In production it returns only `{"status":"ok"}`. Outside production it also
+reports the configured backend for diagnostics. Production startup rejects a
+SQLite URL, so the Render service must be configured with Neon's pooled URL.
 
 ### Production database check
 
-Render gives each deploy an ephemeral filesystem, so production must keep report
-data in Neon. The API now exits at startup if `ENV=production` is paired with
-SQLite. Verify the running service with `/health`; it must return
-`"database": "postgres"`.
+Render gives each deploy an ephemeral filesystem, so report data must stay in
+Neon. The API exits at startup if `ENV=production` is paired with SQLite.
+Verify the live health endpoint returns `{"status":"ok"}` and confirm the
+Render environment has the pooled Neon `DATABASE_URL` configured.
 
 ### Render service configuration
 
 The desired Docker service is declared in the repo-root [`render.yaml`](../render.yaml).
 It sets the image context, health check, Singapore region, and production mode.
-The Neon connection string and Supabase project URL remain dashboard values and
+The Neon connection string and Firebase project ID remain dashboard values and
 are never written into the Blueprint. When creating or syncing the Blueprint,
-provide `DATABASE_URL` as Neon's pooled URL and `SUPABASE_URL` for the project.
+provide `DATABASE_URL` as Neon's pooled URL and `FIREBASE_PROJECT_ID` as
+`tahasyncmedaix`.
 
 If the existing Render service is not Blueprint-managed, apply the same values
 in its dashboard before linking it to the Blueprint. A local `render.yaml` edit
@@ -295,7 +321,7 @@ gh secret set RENDER_DEPLOY_HOOK_URL --repo tahasync/MedAIx
 Verify both landed:
 
 ```bash
-curl -s https://medaix.onrender.com/health   # expect "database": "postgres"
+curl -s https://medaix.onrender.com/health   # expect {"status":"ok"}
 ```
 
 ## Deploying to Render
@@ -312,7 +338,7 @@ response after syncing them.
 | Health Check Path | `/health` |
 | `ENV` | `production` (disables interactive API docs and requires PostgreSQL) |
 | `DATABASE_URL` | Neon pooled PostgreSQL URL, set in the Render dashboard |
-| `SUPABASE_URL` | Supabase project URL, set in the Render dashboard |
+| `FIREBASE_PROJECT_ID` | Firebase project ID (`tahasyncmedaix`) |
 | `PYTHON_VERSION` | `3.12.11` |
 | Plan / Region | Free / Singapore |
 
@@ -326,9 +352,11 @@ set **Environment → Docker** in the Render dashboard (this is a one-time
 dashboard change; the API Deploy workflow's deploy hook then rebuilds the image
 on the next push to `main`).
 
-Verified locally by building the image and running it: `/health` returns 200 and
-`/upload-report` returns extracted text (87.3% confidence) with `tesseract 5.5.0`
-and `eng`/`urd` present inside the container.
+The Docker image includes Tesseract `eng`/`urd`, the pinned SciSpaCy model, and
+the locked Python dependencies. Use the `API Deploy` GitHub Actions workflow to
+run the API checks, trigger Render on `main`, and wait for `/health` to recover.
+The health check confirms liveness; confirm `DATABASE_URL` in Render to verify
+the hosted Neon connection configuration.
 
 Two notes on the free tier:
 

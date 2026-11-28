@@ -150,25 +150,23 @@ jobs:
           fi
           echo "Building against $API_BASE_URL"
 
+      - name: Prepare Firebase Android config
+        env:
+          FIREBASE_ANDROID_CONFIG_JSON: ${{ secrets.FIREBASE_ANDROID_CONFIG_JSON }}
+        run: |
+          if [ -z "$FIREBASE_ANDROID_CONFIG_JSON" ]; then
+            echo "::error::FIREBASE_ANDROID_CONFIG_JSON secret is not set."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_ANDROID_CONFIG_JSON" > android/app/google-services.json
+          python -m json.tool android/app/google-services.json > /dev/null
+
       - name: Build release APK
-        # Pass repository configuration through the environment so it is not
-        # interpolated into shell source. SUPABASE_URL is public; its anon key
-        # comes from the SUPABASE_ANON_KEY secret.
+        # Keep compile-time values out of the Flutter process argument list and
+        # action logs. Firebase app configuration is prepared in the prior step.
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ]; then
-            echo "::error::SUPABASE_URL repository variable is not set."
-            exit 1
-          fi
-          if [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "::error::SUPABASE_ANON_KEY secret is not set."
-            exit 1
-          fi
-          # Keep compile-time values out of the Flutter process argument list
-          # and action logs. The JSON lives only on the ephemeral runner.
           DEFINE_FILE="$(mktemp "$RUNNER_TEMP/medaix-defines.XXXXXX.json")"
           trap 'rm -f "$DEFINE_FILE"' EXIT
           python - "$DEFINE_FILE" <<'PY'
@@ -178,11 +176,7 @@ jobs:
 
           with open(sys.argv[1], "w", encoding="utf-8") as output:
               json.dump(
-                  {
-                      "API_BASE_URL": os.environ["API_BASE_URL"],
-                      "SUPABASE_URL": os.environ["SUPABASE_URL"],
-                      "SUPABASE_ANON_KEY": os.environ["SUPABASE_ANON_KEY"],
-                  },
+                  {"API_BASE_URL": os.environ["API_BASE_URL"]},
                   output,
               )
           PY
@@ -238,7 +232,7 @@ jobs:
       - name: Clean up signing material
         # Never leave key material in the workspace after the build.
         if: always()
-        run: rm -f android/key.properties android/app/keystore.jks
+        run: rm -f android/key.properties android/app/keystore.jks android/app/google-services.json
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
@@ -264,12 +258,14 @@ jobs:
           name: ${{ needs.build.outputs.slug }}.apk
           path: dist
 
-      - name: Attach APK to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          files: dist/${{ needs.build.outputs.slug }}.apk
-          body_path: release-notes/${{ github.ref_name }}.md
-          fail_on_unmatched_files: true
+      - name: Publish APK with GitHub CLI
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          APK_NAME: ${{ needs.build.outputs.slug }}.apk
+        run: >-
+          gh release create "$RELEASE_TAG"
+          "dist/$APK_NAME"
+          --verify-tag
+          --title "MedAIx $RELEASE_TAG"
+          --notes-file "release-notes/$RELEASE_TAG.md"

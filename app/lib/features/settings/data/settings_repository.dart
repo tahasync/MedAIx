@@ -2,7 +2,7 @@
 /// SharedPreferences; the fake keeps them in memory for tests.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ReminderSettings {
   const ReminderSettings({

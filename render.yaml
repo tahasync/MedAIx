@@ -16,5 +16,5 @@ services:
       - key: DATABASE_URL
         sync: false
       # Keep project-specific auth configuration out of source control.
-      - key: SUPABASE_URL
+      - key: FIREBASE_PROJECT_ID
         sync: false

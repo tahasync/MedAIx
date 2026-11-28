@@ -68,8 +68,125 @@ Eosinophils 01 - 06 % 02
       },
     );
 
+    test(
+      'uses the current CBC result before historical comparison columns',
+      () {
+        const String text = '''
+Hemoglobin (HB) 13.0 - 17.0 g/dl 13.4 15.4 14.0
+Total RBCs 4.50 - 5.50 10^6luL 4.58 5.08 4.92
+Platelet Count 150.0 - 450.0 10^9/L 315 237 148
+WBC Count (TLC) 4.0 - 11.0 x10^9/l 5.5 2.6 2.3
+''';
+
+        final List<ReportValue> values = parseLabValues(text);
+
+        expect(values.map((value) => value.value), <String>[
+          '13.4 g/dL',
+          '4.58 ×10⁶/µL',
+          '315 ×10³/µL',
+          '5.5 ×10³/µL',
+        ]);
+      },
+    );
+
+    test('parses flattened TML CBC rows without mistaking unit exponents for results', () {
+      const String text = '''
+Hemoglobin (HB) 13.0 - 17.0 gidl 13.4 15.4 14.0
+Total RBCs 4.50 - 5.50 10*6luL. 4.58 5.08 4.92
+Platelet Count 150.0 - 450.0 10°9/L 315 237 148
+WBC Count (TLC) 40 - 11.0 x1049/1 5.5 2.6 2.3
+''';
+
+      final List<ReportValue> values = parseLabValues(text);
+
+      expect(values.map((value) => value.value), <String>[
+        '13.4 g/dL',
+        '4.58 ×10⁶/µL',
+        '315 ×10³/µL',
+        '5.5 ×10³/µL',
+      ]);
+      expect(values.map((value) => value.statusText), <String>[
+        'Normal',
+        'Normal',
+        'Normal',
+        'Normal',
+      ]);
+      expect(values.last.rangeLabel, 'Range 4.0–11.0');
+    });
+
+    test('keeps CBC results when OCR replaces superscript unit markers', () {
+      const String text = '''
+Hemoglobin (HB) 13.0 - 17.0 g/dl 15.4 14.0
+Total RBCs 4.50 - 5.50 10%6IuL. 5.08 4.92
+Platelet Count 150.0 - 450.0 10�9/L 237 148
+WBC Count (TLC) 40 - 11.0 x10�9 2.6 23 3.3
+''';
+
+      final List<ReportValue> values = parseLabValues(text);
+
+      expect(values.map((value) => value.value), <String>[
+        '15.4 g/dL',
+        '5.08 ×10⁶/µL',
+        '237 ×10³/µL',
+        '2.6 ×10³/µL',
+      ]);
+      expect(values.every((value) => value.unitCorrected), isTrue);
+    });
+
+    test('fills recognized CBC units when the scan OCR drops the unit column', () {
+      const String text = '''
+Hemoglobin (HB) 13.0 - 17.0 15.4
+Total RBCs 4.50 - 5.50 5.08
+Platelet Count 150.0 - 450.0 237
+WBC Count (TLC) 4.0 - 11.0 2.6
+''';
+
+      final List<ReportValue> values = parseLabValues(text);
+
+      expect(values.map((value) => value.value), <String>[
+        '15.4 g/dL',
+        '5.08 ×10⁶/µL',
+        '237 ×10³/µL',
+        '2.6 ×10³/µL',
+      ]);
+      expect(values.every((value) => value.unitCorrected), isTrue);
+    });
+
     test('does not treat a range-first row without its result as a value', () {
       expect(parseLabValues('Haemoglobin 11.5 - 16.0 g/dl'), isEmpty);
+    });
+
+    test('UAN footer phone numbers are not shown as report lab values', () {
+      final List<ReportValue> values = parseLabValues(
+        'Platelet Count 150 - 450 10^9/L 315\n'
+        'WBC Count (TLC) 4.0 - 11.0 x10^9/L 5.5\n'
+        'UAN # 03-363-444-786 Cell: 0320-8851886',
+      );
+
+      expect(values.map((value) => value.name), <String>[
+        'Platelet Count',
+        'WBC Count (TLC)',
+      ]);
+      expect(
+        values.any((value) => value.name.toLowerCase().contains('uan')),
+        isFalse,
+      );
+    });
+
+    test('lab contact footer formats are excluded before parsing numbers', () {
+      for (final String footer in <String>[
+        'U.A.N. No: 03-363-444-786',
+        'U A N # 03-363-444-786',
+        'Mob: 0320-8851886',
+        'WhatsApp: 0320-8851886',
+        'Contact Number: 0320-8851886',
+      ]) {
+        final values = parseLabValues(
+          'Platelet Count 150 - 450 10^9/L 315\n$footer',
+        );
+        expect(values.map((value) => value.name), <String>['Platelet Count']);
+        expect(values.single.value, '315 ×10³/µL');
+      }
     });
 
     test('strips OCR arrow artifacts attached to range-first units', () {

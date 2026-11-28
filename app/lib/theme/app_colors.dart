@@ -7,7 +7,7 @@
 /// ok / warn / error colours are kept separate from it.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The five locked brand hexes. Decorative use only; UI colour comes from
 /// [AppColors].

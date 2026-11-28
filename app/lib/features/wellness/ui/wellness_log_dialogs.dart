@@ -1,7 +1,7 @@
 /// Personal daily wellness log for water, steps and recorded movement.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/widgets.dart';
 import '../../../theme/app_theme.dart';

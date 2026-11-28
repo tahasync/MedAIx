@@ -3,21 +3,26 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/features.dart';
 import '../../../core/router.dart';
 import '../../../core/update_checker.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../data/api/api_client.dart';
+import '../../../data/repositories.dart';
 import '../../../theme/app_theme.dart';
+import '../../auth/data/auth_gateway.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../providers/settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
+
+  static bool _accountDeletionInProgress = false;
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final bool confirmed = await showConfirmSheet(
@@ -52,6 +57,108 @@ class SettingsScreen extends ConsumerWidget {
           ? 'Your details were deleted'
           : 'Couldn’t delete your details. Nothing was changed.',
     );
+  }
+
+  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final bool confirmed = await showConfirmSheet(
+      context,
+      title: 'Delete your MedAIx account?',
+      body:
+          'This permanently deletes your MedAIx profile, reports, wellness '
+          'records, and Firebase sign-in. You will not be able to recover '
+          'this account. Sign in again to confirm.',
+      confirmLabel: 'Continue to verification',
+      cancelLabel: 'Keep my account',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    if (_accountDeletionInProgress) return;
+    _accountDeletionInProgress = true;
+
+    try {
+      final AuthGateway gateway = ref.read(authGatewayProvider);
+      final ApiClient apiClient = ref.read(apiClientProvider);
+      final ProfileEditor profileEditor = ref.read(
+        profileEditorProvider.notifier,
+      );
+      final AuthController authController = ref.read(
+        authControllerProvider.notifier,
+      );
+      String? password;
+      if (gateway.deletionUsesPassword) {
+        password = await _requestDeletionPassword(context);
+        if (password == null || !context.mounted) return;
+      }
+
+      final AuthResult reauthenticated = await gateway
+          .reauthenticateForDeletion(password: password);
+      if (!context.mounted) return;
+      if (!reauthenticated.ok) {
+        showToast(
+          context,
+          reauthenticated.message ?? 'Could not verify your sign-in.',
+        );
+        return;
+      }
+      // The API client reads the token from AuthController, so publish the
+      // force-refreshed token carrying the new Firebase auth_time first.
+      authController.refreshSession();
+
+      try {
+        // Remove API rows first. Firebase account deletion is client-side, so
+        // this app never needs a Firebase Admin credential.
+        await apiClient.deleteAccount();
+      } on ApiException catch (error) {
+        if (context.mounted) showToast(context, error.message);
+        return;
+      } on Object {
+        if (context.mounted) {
+          showToast(
+            context,
+            'Could not delete your MedAIx data. Please try again.',
+          );
+        }
+        return;
+      }
+
+      bool localCachesCleared = true;
+      try {
+        await profileEditor.clearLocalHealthData();
+      } on Object {
+        localCachesCleared = false;
+      }
+      final AuthResult deleted = await gateway.deleteCurrentAccount();
+      if (!deleted.ok) {
+        // API data has already been removed. Sign out so later API requests
+        // cannot recreate a blank server profile under the surviving UID.
+        try {
+          await authController.expireSession();
+        } on Object {
+          // Firebase deletion failure is already reported below.
+        }
+        if (!context.mounted) return;
+        showToast(
+          context,
+          'Your MedAIx data was deleted, but Firebase could not remove the '
+          'account. You were signed out. ${deleted.message ?? 'Sign in to retry.'}'
+          '${localCachesCleared ? '' : ' Some local cached data could not be cleared.'}',
+        );
+        return;
+      }
+
+      if (!context.mounted) return;
+      await authController.expireSession();
+      if (context.mounted) {
+        showToast(
+          context,
+          localCachesCleared
+              ? 'Your account and data were deleted.'
+              : 'Your account was deleted, but some local cached data could not be cleared.',
+        );
+      }
+    } finally {
+      _accountDeletionInProgress = false;
+    }
   }
 
   @override
@@ -152,6 +259,13 @@ class SettingsScreen extends ConsumerWidget {
                   trailing: const SizedBox.shrink(),
                   onTap: () => _deleteData(context, ref),
                 ),
+                if (!kUseFakeData)
+                  ListRow(
+                    title: 'Delete my account',
+                    destructive: true,
+                    trailing: const SizedBox.shrink(),
+                    onTap: () => _deleteAccount(context, ref),
+                  ),
               ],
             ),
           ),
@@ -216,6 +330,41 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+Future<String?> _requestDeletionPassword(BuildContext context) async {
+  final TextEditingController controller = TextEditingController();
+  try {
+    return await showDialog<String>(
+      context: context,
+      useRootNavigator: true,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text('Confirm your password'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (String value) => Navigator.of(dialogContext).pop(value),
+          decoration: const InputDecoration(labelText: 'Password'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Verify'),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    controller.dispose();
   }
 }
 

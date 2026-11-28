@@ -4,8 +4,9 @@
 /// the fields that changed are sent.
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../core/widgets/widgets.dart';
 import '../../auth/data/session_errors.dart';
 import '../../auth/providers/auth_providers.dart';

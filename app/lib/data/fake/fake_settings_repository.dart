@@ -1,7 +1,7 @@
 /// Fake repository implementation isolated by feature responsibility.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../features/settings/data/settings_repository.dart';
 
 /// Synthetic in-memory implementation for tests and local demos.

@@ -11,6 +11,9 @@ import hashlib
 import logging
 import os
 import re
+import threading
+import time as monotonic_time
+import warnings
 from collections.abc import Iterator
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated, Literal
@@ -26,7 +29,6 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.concurrency import run_in_threadpool
-from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -40,7 +42,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from auth import get_current_user
+from auth import get_current_user, require_recent_authentication
 from anemia_model import (
     AnemiaModelUnavailable,
     load_model as load_anemia_model,
@@ -55,7 +57,7 @@ from database import (
     add_missing_user_columns,
     engine,
     get_db,
-    rename_legacy_user_uid,
+    migrate_auth_uid,
     warn_if_ephemeral,
 )
 from dengue_model import (
@@ -74,18 +76,78 @@ from models import (  # noqa: F401
     utc_now,
 )
 from ocr import OcrLanguage, OcrResult, OcrTimeoutError, OcrUnavailableError, extract_text
-from profile import (
+from profiles import (
     ProfileUpdate,
     apply_profile_update,
     clear_health_data,
     profile_error_message,
     profile_payload,
 )
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, model_validator
 from simplify import SimplifyResult, simplify_text
 from trends import PARSER_VERSION, build_risk_trends, extract_report_date, summarise_report
 
 logger = logging.getLogger(__name__)
+
+
+class _InProcessRateLimiter:
+    """Small per-process token buckets; use a shared store when scaling out."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._buckets: dict[tuple[str, str], tuple[float, float]] = {}
+
+    def check(self, scope: str, key: str, capacity: int, period: float) -> int | None:
+        now = monotonic_time.monotonic()
+        bucket_key = (scope, key)
+        with self._lock:
+            tokens, last = self._buckets.get(bucket_key, (float(capacity), now))
+            tokens = min(float(capacity), tokens + (now - last) * capacity / period)
+            if tokens < 1:
+                self._buckets[bucket_key] = (tokens, now)
+                return max(1, int((1 - tokens) * period / capacity + 0.999))
+            self._buckets[bucket_key] = (tokens - 1, now)
+            if len(self._buckets) > 10000:
+                cutoff = now - max(period, 86400)
+                self._buckets = {
+                    item: state for item, state in self._buckets.items() if state[1] >= cutoff
+                }
+            return None
+
+
+_RATE_LIMITER = _InProcessRateLimiter()
+_OCR_SLOTS = threading.BoundedSemaphore(2)
+_FAILED_AUTH_LOCK = threading.Lock()
+_FAILED_AUTH: dict[str, list[float]] = {}
+MAX_REPORTS_PER_USER = 200
+
+
+def _client_ip(request: Request) -> str:
+    # Trust the direct peer address; do not accept spoofable X-Forwarded-For
+    # unless Render's trusted proxy configuration is explicitly established.
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(
+    request: Request,
+    user: User,
+    *,
+    scope: str,
+    capacity: int,
+    period: float,
+    per_ip: bool = True,
+) -> None:
+    retry_values = [
+        retry
+        for key in ([f"user:{user.id}", f"ip:{_client_ip(request)}"] if per_ip else [f"user:{user.id}"])
+        if (retry := _RATE_LIMITER.check(scope, key, capacity, period)) is not None
+    ]
+    if retry_values:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please try again shortly.",
+            headers={"Retry-After": str(max(retry_values))},
+        )
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 # The same session the auth dependency used: one connection per request.
@@ -103,11 +165,11 @@ def validate_database_configuration(environment: str, database_url: str) -> None
 
 
 validate_database_configuration(os.getenv("ENV", ""), SQLALCHEMY_DATABASE_URL)
-rename_legacy_user_uid()
 Base.metadata.create_all(bind=engine)
 # create_all never alters an existing table, so columns added since the
 # database was created (the Sprint 3 questionnaire) are bolted on here.
 add_missing_user_columns()
+migrate_auth_uid()
 add_missing_wellness_columns()
 warn_if_ephemeral()
 
@@ -116,6 +178,9 @@ warn_if_ephemeral()
 # Render gives a free instance roughly 512 MB.
 MAX_UPLOAD_BYTES = 12 * 1024 * 1024
 MAX_PDF_PAGES = 20
+MAX_IMAGE_PIXELS = 40_000_000
+MAX_DAILY_UPLOAD_BYTES = 48 * 1024 * 1024
+MAX_EXTRACTED_TEXT_BYTES = 256 * 1024
 
 # Below this, Tesseract finds nothing worth storing. Surfacing it as a 422 lets
 # the client show "we couldn't read that" instead of saving an empty report the
@@ -165,6 +230,31 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def limit_repeated_auth_failures(request: Request, call_next):
+    if request.url.path != "/health" and request.headers.get("authorization"):
+        ip = _client_ip(request)
+        now = monotonic_time.monotonic()
+        with _FAILED_AUTH_LOCK:
+            attempts = [stamp for stamp in _FAILED_AUTH.get(ip, []) if now - stamp < 60]
+            _FAILED_AUTH[ip] = attempts
+            blocked = len(attempts) >= 20
+        if blocked:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests. Please try again shortly."},
+                headers={"Retry-After": "60"},
+            )
+        response = await call_next(request)
+        if response.status_code == 401:
+            with _FAILED_AUTH_LOCK:
+                attempts = [stamp for stamp in _FAILED_AUTH.get(ip, []) if now - stamp < 60]
+                attempts.append(now)
+                _FAILED_AUTH[ip] = attempts
+        return response
+    return await call_next(request)
+
+
 @app.exception_handler(RequestValidationError)
 async def handle_request_validation(
     request: Request,
@@ -184,7 +274,10 @@ async def handle_request_validation(
             status_code=422,
             content={"detail": "Check the habit entry and try again."},
         )
-    return await request_validation_exception_handler(request, exc)
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Check the submitted data and try again."},
+    )
 
 def parse_cors_origins(value: str | None = None) -> list[str]:
     return [origin.strip() for origin in (value or "").split(",") if origin.strip()]
@@ -197,6 +290,21 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip()
+    if request.url.scheme == "https" or forwarded_proto == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 
 @app.get("/health")
@@ -213,12 +321,12 @@ def health() -> dict[str, str]:
     from the configured URL, not from a live query. The Flutter client matches on
     ``"ok"`` via a substring check, so adding this key does not break it.
     """
-    return {
-        "status": "ok",
-        "database": (
+    result = {"status": "ok"}
+    if os.getenv("ENV", "").strip().lower() != "production":
+        result["database"] = (
             "sqlite" if SQLALCHEMY_DATABASE_URL.startswith("sqlite") else "postgres"
-        ),
-    }
+        )
+    return result
 
 
 def _report_pages(payload: bytes) -> Iterator[tuple[Image.Image | None, str]]:
@@ -227,6 +335,8 @@ def _report_pages(payload: bytes) -> Iterator[tuple[Image.Image | None, str]]:
         try:
             if fitz is None:
                 reader = PdfReader(io.BytesIO(payload))
+                if reader.is_encrypted:
+                    raise HTTPException(status_code=422, detail="That PDF is password-protected.")
                 if len(reader.pages) > MAX_PDF_PAGES:
                     raise HTTPException(
                         status_code=413,
@@ -238,6 +348,9 @@ def _report_pages(payload: bytes) -> Iterator[tuple[Image.Image | None, str]]:
                     yield None, text
                 return
             document = fitz.open(stream=payload, filetype="pdf")
+            if document.is_encrypted:
+                document.close()
+                raise HTTPException(status_code=422, detail="That PDF is password-protected.")
             if not document.page_count:
                 document.close()
                 raise HTTPException(
@@ -259,9 +372,17 @@ def _report_pages(payload: bytes) -> Iterator[tuple[Image.Image | None, str]]:
                     if len(re.sub(r"\s+", "", text)) >= 30:
                         yield None, text
                     else:
+                        page_rect = page.rect
+                        if page_rect.width * 2 * page_rect.height * 2 > MAX_IMAGE_PIXELS:
+                            raise HTTPException(
+                                status_code=413,
+                                detail="That PDF page is too large to process.",
+                            )
                         pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
                         png = pixmap.tobytes("png")
                         with Image.open(io.BytesIO(png)) as rendered:
+                            _check_safe_image(rendered)
+                            rendered.load()
                             yield rendered.convert("RGB"), ""
             finally:
                 document.close()
@@ -274,12 +395,22 @@ def _report_pages(payload: bytes) -> Iterator[tuple[Image.Image | None, str]]:
                 detail="That PDF could not be read. "
                 "Try uploading a photo of the report instead.",
             ) from exc
+        return
 
     try:
-        with Image.open(io.BytesIO(payload)) as image:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            image_context = Image.open(io.BytesIO(payload))
+        with image_context as image:
+            _check_safe_image(image)
             image.load()
             yield image.convert("RGB"), ""
-    except (UnidentifiedImageError, OSError) as exc:
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise HTTPException(
+            status_code=413,
+            detail="That image is too large to process. Resize it and try again.",
+        ) from exc
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise HTTPException(
             status_code=415,
             detail="That file is not a readable image. "
@@ -287,15 +418,33 @@ def _report_pages(payload: bytes) -> Iterator[tuple[Image.Image | None, str]]:
         ) from exc
 
 
+def _check_safe_image(image: Image.Image) -> None:
+    if image.format not in {"JPEG", "PNG", "WEBP"} or getattr(image, "n_frames", 1) != 1:
+        raise HTTPException(
+            status_code=415,
+            detail="Upload a single-frame JPEG, PNG, WebP, or PDF report.",
+        )
+    if image.width * image.height > MAX_IMAGE_PIXELS:
+        raise HTTPException(
+            status_code=413,
+            detail="That image is too large to process. Resize it and try again.",
+        )
+
+
 def _legacy_pdf_image(payload: bytes) -> Image.Image | None:
     """Keep the original embedded-image PDF OCR route as a fallback candidate."""
     try:
         reader = PdfReader(io.BytesIO(payload))
+        if reader.is_encrypted:
+            raise HTTPException(status_code=422, detail="That PDF is password-protected.")
         if reader.pages:
             images = getattr(reader.pages[0], "images", None)
             if images:
                 with Image.open(io.BytesIO(images[0].data)) as image:
+                    _check_safe_image(image)
                     return image.convert("RGB")
+    except HTTPException:
+        raise
     except Exception as exc:  # noqa: BLE001 - the full-page path may still work
         logger.info("Legacy PDF image extraction unavailable; error=%s", type(exc).__name__)
     return None
@@ -305,18 +454,34 @@ def _extract_report(payload: bytes, language: OcrLanguage) -> OcrResult:
     """Run CPU- and subprocess-bound decode/OCR work outside the event loop."""
     extracted: list[OcrResult] = []
     text_pages: list[str] = []
+    text_bytes = 0
+
+    def append_page_text(page_text: str) -> None:
+        nonlocal text_bytes
+        next_size = text_bytes + len(page_text.encode("utf-8"))
+        if next_size > MAX_EXTRACTED_TEXT_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=(
+                    "This report contains too much readable text to process. "
+                    "Split the PDF into smaller reports and try again."
+                ),
+            )
+        text_pages.append(page_text)
+        text_bytes = next_size
+
     for page_number, (image, embedded_text) in enumerate(
         _report_pages(payload), start=1
     ):
         if embedded_text:
-            text_pages.append(f"[Page {page_number}]\n{embedded_text}")
+            append_page_text(f"[Page {page_number}]\n{embedded_text}")
         elif image is not None:
             try:
                 page_result = extract_text(image, language=language)
             finally:
                 image.close()
             extracted.append(page_result)
-            text_pages.append(f"[Page {page_number}]\n{page_result.text}")
+            append_page_text(f"[Page {page_number}]\n{page_result.text}")
 
     result = OcrResult(
         text="\n\n".join(text_pages).strip(),
@@ -353,8 +518,20 @@ def _extract_report(payload: bytes, language: OcrLanguage) -> OcrResult:
                 return rows, candidate.confidence
 
             if extraction_score(legacy) > extraction_score(result):
+                combined_text = (
+                    f"[Page 1 - legacy OCR]\n{legacy.text}\n\n{result.text}"
+                ).strip()
+                if len(combined_text.encode("utf-8")) > MAX_EXTRACTED_TEXT_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=(
+                            "This report contains too much readable text to "
+                            "process. Split the PDF into smaller reports and "
+                            "try again."
+                        ),
+                    )
                 result = OcrResult(
-                    text=f"[Page 1 - legacy OCR]\n{legacy.text}\n\n{result.text}".strip(),
+                    text=combined_text,
                     confidence=max(legacy.confidence, result.confidence),
                     width=max(legacy.width, result.width),
                     height=max(legacy.height, result.height),
@@ -365,6 +542,7 @@ def _extract_report(payload: bytes, language: OcrLanguage) -> OcrResult:
 
 @app.post("/upload-report")
 async def upload_report(
+    request: Request,
     user: CurrentUser,
     db: DbSession,
     file: Annotated[UploadFile, File(description="Lab report image or PDF")],
@@ -386,6 +564,13 @@ async def upload_report(
     upload_id = upload_id.strip() if upload_id else None
     if upload_id == "":
         raise HTTPException(status_code=422, detail="Choose a report to upload.")
+
+    _check_rate_limit(
+        request, user, scope="upload-minute", capacity=6, period=60
+    )
+    _check_rate_limit(
+        request, user, scope="upload-day", capacity=40, period=86400
+    )
 
     # A phone may lose the response after the report was committed. Reusing
     # its client id returns that stored row and makes retries safe.
@@ -416,6 +601,13 @@ async def upload_report(
                 "duplicate": False,
             }
 
+    report_count = db.query(func.count(Report.id)).filter(Report.user_id == user.id).scalar()
+    if int(report_count or 0) >= MAX_REPORTS_PER_USER:
+        raise HTTPException(
+            status_code=429,
+            detail="This account has reached its report storage limit. Delete older reports to continue.",
+        )
+
     payload = await file.read(MAX_UPLOAD_BYTES + 1)
     if not payload:
         raise HTTPException(
@@ -429,6 +621,25 @@ async def upload_report(
             "Try a photo instead of a high-resolution scan.",
         )
 
+    day_start = utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
+    daily_bytes = (
+        db.query(func.coalesce(func.sum(Report.upload_bytes), 0))
+        .filter(Report.user_id == user.id, Report.uploaded_at >= day_start)
+        .scalar()
+    )
+    if int(daily_bytes or 0) + len(payload) > MAX_DAILY_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=429,
+            detail="Daily upload storage limit reached. Please try again tomorrow.",
+            headers={"Retry-After": "3600"},
+        )
+
+    if not _OCR_SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            status_code=503,
+            detail="Report scanning is busy. Please try again shortly.",
+            headers={"Retry-After": "5"},
+        )
     try:
         result = await run_in_threadpool(_extract_report, payload, language)
     except OcrTimeoutError as exc:
@@ -444,6 +655,8 @@ async def upload_report(
             detail="Report scanning is temporarily unavailable. "
             "Your file has not been lost.",
         ) from exc
+    finally:
+        _OCR_SLOTS.release()
 
     if not result.text or result.confidence < MIN_CONFIDENCE:
         raise HTTPException(
@@ -480,9 +693,12 @@ async def upload_report(
         user_id=user.id,
         original_text=result.text,
         ocr_confidence=result.confidence,
-        image_path=file.filename,
+        # Upload names are untrusted and can contain personal data. Files stay
+        # in memory, so no client-controlled path is needed or stored.
+        image_path=None,
         client_upload_id=upload_id,
         content_hash=content_hash,
+        upload_bytes=len(payload),
     )
     db.add(report)
     try:
@@ -545,11 +761,14 @@ async def upload_report(
 
 
 class SimplifyReportInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     report_id: int
 
 
 @app.post("/simplify-report")
 def simplify_report(
+    request: Request,
     user: CurrentUser,
     db: DbSession,
     payload: SimplifyReportInput,
@@ -564,6 +783,9 @@ def simplify_report(
     simplification rewrites medical jargon only -- numbers, units, and
     reference ranges are left verbatim so a result cannot be misread.
     """
+    _check_rate_limit(
+        request, user, scope="simplify-minute", capacity=30, period=60
+    )
     report_id = payload.report_id
 
     report = db.get(Report, report_id)
@@ -695,6 +917,8 @@ def list_reports(user: CurrentUser, db: DbSession) -> list[dict[str, object]]:
 
 
 class ReportTitleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Field(min_length=1, max_length=80)
 
 
@@ -780,15 +1004,45 @@ def delete_profile(user: CurrentUser, db: DbSession) -> dict[str, bool]:
     return {"deleted": True}
 
 
+@app.delete("/account")
+def delete_account(
+    user: CurrentUser,
+    db: DbSession,
+    _recent_auth: Annotated[dict[str, object], Depends(require_recent_authentication)],
+) -> dict[str, bool]:
+    """Delete this account's API data after recent reauthentication.
+
+    Firebase Auth deletion remains client-side so the app needs no Admin SDK
+    credentials. The endpoint only deletes rows belonging to the verified UID.
+    """
+    db.query(Report).filter(Report.user_id == user.id).delete(
+        synchronize_session=False
+    )
+    db.query(Medicine).filter(Medicine.user_id == user.id).delete(
+        synchronize_session=False
+    )
+    db.query(WellnessLog).filter(WellnessLog.user_id == user.id).delete(
+        synchronize_session=False
+    )
+    db.query(QRSession).filter(QRSession.user_id == user.id).delete(
+        synchronize_session=False
+    )
+    db.delete(user)
+    db.commit()
+    return {"deleted": True}
+
+
 class WellnessLogInput(BaseModel):
     """One offline-safe, idempotent wellness entry from the signed-in user."""
 
+    model_config = ConfigDict(extra="forbid")
+
     client_id: str = Field(min_length=1, max_length=80)
     type: str = Field(pattern=r"^(water|steps|exercise)$")
-    value: int = Field(gt=0)
+    value: StrictInt = Field(gt=0)
     label: str | None = Field(default=None, max_length=40)
     occurred_at: datetime | None = None
-    timezone_offset_minutes: int = Field(default=0, ge=-840, le=840)
+    timezone_offset_minutes: StrictInt = Field(default=0, ge=-840, le=840)
 
     @model_validator(mode="after")
     def validate_entry(self) -> "WellnessLogInput":
@@ -804,6 +1058,11 @@ class WellnessLogInput(BaseModel):
             raise ValueError("Labels are only used for exercise entries.")
         if self.occurred_at is not None and self.occurred_at.tzinfo is None:
             raise ValueError("Entry time must include a timezone.")
+        if self.occurred_at is not None:
+            now = utc_now().replace(tzinfo=timezone.utc)
+            happened = self.occurred_at.astimezone(timezone.utc)
+            if happened > now + timedelta(days=1) or happened < now - timedelta(days=90):
+                raise ValueError("Entry time is outside the allowed date range.")
         return self
 
 
@@ -949,12 +1208,16 @@ def read_wellness_log(
 
 @app.post("/wellness/log")
 def create_wellness_log(
+    request: Request,
     payload: WellnessLogInput,
     user: CurrentUser,
     db: DbSession,
 ) -> dict[str, object]:
     """Save one water, step or exercise entry and return refreshed daily totals."""
     now = utc_now()
+    _check_rate_limit(
+        request, user, scope="wellness-minute", capacity=60, period=60
+    )
     happened = (
         payload.occurred_at.astimezone(timezone.utc).replace(tzinfo=None)
         if payload.occurred_at is not None
@@ -975,6 +1238,27 @@ def create_wellness_log(
         .one_or_none()
     )
     if existing is None:
+        local_start = datetime.combine(
+            (happened + timedelta(minutes=payload.timezone_offset_minutes)).date(),
+            time.min,
+        ) - timedelta(minutes=payload.timezone_offset_minutes)
+        local_end = local_start + timedelta(days=1)
+        daily_cap = {"water": 6000, "steps": 100000, "exercise": 480}[payload.type]
+        current_total = (
+            db.query(func.coalesce(func.sum(WellnessLog.value), 0))
+            .filter(
+                WellnessLog.user_id == user.id,
+                WellnessLog.log_type == payload.type,
+                WellnessLog.logged_at >= local_start,
+                WellnessLog.logged_at < local_end,
+            )
+            .scalar()
+        )
+        if int(current_total or 0) + payload.value > daily_cap:
+            raise HTTPException(
+                status_code=422,
+                detail="That entry would exceed the daily tracking limit.",
+            )
         water_goal, _, step_goal, _ = _wellness_goals(user)
         target = (
             water_goal
@@ -1032,6 +1316,8 @@ def risk_trends(user: CurrentUser, db: DbSession) -> dict[str, object]:
 
 class ExperimentalDengueScreeningInput(BaseModel):
     """Values in the same fields and scales used by the local training CSV."""
+
+    model_config = ConfigDict(extra="forbid")
 
     age: float = Field(gt=0, le=120)
     gender: Literal["Female", "Male", "Child"]
@@ -1094,6 +1380,8 @@ def experimental_dengue_screening(
 
 class ExperimentalAnemiaScreeningInput(BaseModel):
     """CBC features used by the local experimental training dataset."""
+
+    model_config = ConfigDict(extra="forbid")
 
     hemoglobin: float = Field(gt=0, le=40)
     mch: float = Field(gt=0, le=100)

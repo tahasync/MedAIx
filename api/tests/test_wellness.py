@@ -1,6 +1,6 @@
 """Sprint 4 daily wellness log API tests."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 
 import pytest
@@ -43,7 +43,12 @@ def client() -> TestClient:
 @pytest.fixture
 def wellness_user():
     db: Session = SessionLocal()
-    user = db.query(User).filter(User.supabase_uid == "test-user").one()
+    user = db.query(User).filter(User.supabase_uid == "test-user").one_or_none()
+    if user is None:
+        user = User(supabase_uid="test-user")
+        db.add(user)
+        db.commit()
+        db.refresh(user)
     db.query(WellnessLog).filter(WellnessLog.user_id == user.id).delete()
     old_weight, old_conditions = user.weight, user.conditions
     user.weight = None
@@ -218,3 +223,57 @@ def test_wellness_rejects_unreasonable_single_entries(
 
     assert response.status_code == 422
     assert response.json()["detail"] == "Check the habit entry and try again."
+
+
+@pytest.mark.parametrize("value", ["5", True, 10**12, 1.5])
+def test_wellness_requires_strict_bounded_integer_values(
+    client: TestClient,
+    wellness_user: User,
+    value: object,
+) -> None:
+    response = client.post(
+        "/wellness/log",
+        json=_entry(client_id=f"strict-{value}", value=value),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Check the habit entry and try again."
+
+
+@pytest.mark.parametrize("days", [-91, 2])
+def test_wellness_rejects_dates_outside_the_allowed_window(
+    client: TestClient,
+    wellness_user: User,
+    days: int,
+) -> None:
+    occurred = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=days)
+    response = client.post(
+        "/wellness/log",
+        json=_entry(
+            client_id=f"date-window-{days}",
+            occurred_at=occurred.isoformat(),
+        ),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Check the habit entry and try again."
+
+
+def test_wellness_enforces_daily_total_cap(
+    client: TestClient,
+    wellness_user: User,
+) -> None:
+    for index in range(3):
+        response = client.post(
+            "/wellness/log",
+            json=_entry(client_id=f"water-cap-{index}", value=2000),
+        )
+        assert response.status_code == 200
+
+    rejected = client.post(
+        "/wellness/log",
+        json=_entry(client_id="water-cap-overflow", value=1),
+    )
+
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "That entry would exceed the daily tracking limit."

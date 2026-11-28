@@ -14,7 +14,7 @@ MONTH_ABBR = (
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 )  # fmt: skip
-PARSER_VERSION = 5
+PARSER_VERSION = 9
 MONTH_NAMES = (
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
@@ -40,6 +40,27 @@ class ParsedValue:
 _SYNONYMS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(pattern, re.IGNORECASE), canonical)
     for pattern, canonical in (
+        (r"\bp\.?\s*h\s*\(\s*strip\s*\)", "Urine pH"),
+        (r"\b(?:specific\s+gravity|density|dansite)\b", "Specific gravity"),
+        (r"\beritrosit\s*\(\s*strip\s*\)", "Urine RBC"),
+        (r"\b(?:eritrosit|e(?:rythro)?cytes?)\b", "RBC"),
+        (r"\bl[öo]kosit\s*\(\s*strip\s*\)", "Urine WBC"),
+        (r"\bl[öo]kosit\b", "WBC"),
+        (r"\bglukoz\s*\(\s*strip\s*\)", "Urine glucose"),
+        (r"\bketon\s*\(\s*strip\s*\)", "Urine ketones"),
+        (r"\bnitrit\s*\(\s*strip\s*\)", "Urine nitrite"),
+        (r"\bprotein\s*\(\s*strip\s*\)", "Urine protein"),
+        (r"\bbilirubin\s*\(\s*strip\s*\)", "Urine bilirubin"),
+        (r"\b[üu]robilinojen\b", "Urobilinogen"),
+        (r"\btrombosit\b", "Platelet Count"),
+        (r"\blenfosit\s*%?\b", "Lymphocytes"),
+        (r"\bmonosit\s*%?\b", "Monocytes"),
+        (r"\bn[öo]trofil\s*%?\b", "Neutrophils"),
+        (r"\bhematokrit\b", "Haematocrit"),
+        (r"\bglikozile\s+hemoglobin\b", "HbA1c"),
+        (r"\bserbest\s+t4\b", "Free T4"),
+        (r"\btotal\s+ige\b", "Total IgE"),
+        (r"\b[ıi]ns[üu]lin\b", "Insulin"),
         (r"hb\s*a1c|glyc(?:at|osylat)ed\s+ha?emoglobin|\ba1c\b", "HbA1c"),
         (
             r"fasting\s+(?:blood\s+|plasma\s+)?(?:sugar|glucose)"
@@ -56,12 +77,20 @@ _SYNONYMS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (r"\brisk\s*i\b", "Risk I"),
         (r"\bldl", "LDL"),
         (r"\bhdl", "HDL"),
-        (r"\b(?:total\s+)?r\.?b\.?c\.?s?(?:\s+count)?\b", "Total RBC"),
+        (
+            r"\b(?:total\s+)?(?:r\.?b\.?c\.?s?|red\s+cell\s+count)(?:\s+count)?\b",
+            "Total RBC",
+        ),
         (r"\bplatelet\s+count\b", "Platelet Count"),
+        (r"\bplt\b", "Platelet Count"),
         (r"\bplatelets\b", "Platelets"),
         (r"\bw\.?b\.?c\.?\s+count\s*\(\s*t\.?l\.?c\.?\s*\)", "WBC (TLC)"),
         (r"\bt\.?l\.?c\.?\b", "WBC (TLC)"),
-        (r"\bw\.?b\.?c\.?\b", "WBC"),
+        (
+            r"\b(?:w\.?b\.?c\.?s?|white\s+blood\s+cells?|"
+            r"total\s+le[u]?k?ocyte\s+count)\b",
+            "WBC",
+        ),
         (r"\b(?:c-?reactive\s+protein|crp)(?:\s+.*)?", "CRP"),
         (r"\balpha\s+feto(?:protein)?|\bafp\b", "Alpha Feto Protein"),
         (r"\bck\s*(?:\(\s*total\s*\)|total)|\bcpk\b", "CK Total"),
@@ -103,7 +132,10 @@ _RANGE_BELOW = re.compile(
 )
 _RANGE_ABOVE = re.compile(r"(?:>=|≥|>|more than|above)\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
 _UNIT = re.compile(
-    r"^\s*(?P<unit>%|x?10[*^]\d+\s*/\s*[A-Za-zµμ]+|x?10[*^]\d+/[A-Za-zµμ]+|10[*^]\d+l?u?l|[A-Za-zµμ][A-Za-zµμ0-9*^.]*(?:/[A-Za-zµμ0-9.*^]+)+|[A-Za-zµμ]+)"
+    r"^\s*(?P<unit>%|x?1049\s*/\s*[1l]|10[°º]9\s*/\s*[A-Za-zµμ1]+|"
+    r"x?10(?:[*^%°º⁰¹²³⁴⁵⁶⁷⁸⁹�][0-9⁰¹²³⁴⁵⁶⁷⁸⁹�]+)(?:\s*/\s*[A-Za-zµμ1Il]+|[A-Za-zµμ1Il]{1,4})?|"
+    r"x?10[*^]\d+\s*/\s*[A-Za-zµμ]+|x?10[*^]\d+/[A-Za-zµμ]+|"
+    r"10[*^]\d+l?u?l|[A-Za-zµμ][A-Za-zµμ0-9*^.]*(?:/[A-Za-zµμ0-9.*^]+)+|[A-Za-zµμ]+)"
 )
 # Unit words without a "/" or "%" that still count as units.
 _BARE_UNITS = {"fl", "pg", "mmhg", "sec", "min", "mm", "ratio", "index", "iu", "u"}
@@ -123,7 +155,11 @@ _QUALITATIVE_ONLY_FIRST_WORDS = {
 _SKIP_CANDIDATE = re.compile(
     r"patient|phone|mrn|\blab\s*id\b|\bage\b|\bsex\b|\bdate\b|\bpage\b|"
     r"\bresult\b|\bvisit\b|\bregistered\b|\bname\b|\bcollected\b|"
-    r"\bcall\s*center\b|\btelephone\b|\bcontact\s*(?:no|number)\b",
+    r"\bcall\s*center\b|\btelephone\b|\bcontact\s*(?:no|number)\b|"
+    r"\b(?:mobile|mob|phone|tel|fax|whats?app|helpline|hotline)\b|"
+    r"\bcell\s*[:#]\s*\+?\d|"
+    # Lab footers may write UAN as U.A.N., U A N, or OCR may add spacing.
+    r"\bu[\s._-]*a[\s._-]*n\b",
     re.IGNORECASE,
 )
 _MISSING_VALUE = re.compile(r"(?:--+|—+|…+|\.{3,}|n/?a)\s*$", re.IGNORECASE)
@@ -277,8 +313,18 @@ def _unit_and_rest(rest: str) -> tuple[str | None, str]:
     if not match:
         return None, rest
     unit = match.group("unit").rstrip(".")
+    unit = unit.replace("�", "^")
+    if re.match(r"x?10%\d", unit, re.IGNORECASE):
+        unit = unit.replace("%", "^", 1)
+    unit = re.sub(r"(?<=\d)I(?=u)", "l", unit)
+    if re.fullmatch(r"x?1049\s*/\s*[1l]", unit, re.IGNORECASE):
+        return "10^9/L", rest[match.end() :]
+    if re.fullmatch(r"10[°º]9/[A-Za-zµμ1]+", unit, re.IGNORECASE):
+        unit = re.sub(r"[°º]", "^", unit)
     if re.fullmatch(r"10[*^]6l?u?l", unit, re.IGNORECASE):
         return "10^6/uL", rest[match.end() :]
+    if re.fullmatch(r"x?10[*^]9", unit, re.IGNORECASE):
+        return unit, rest[match.end() :]
     # Tesseract can read the report's up/down arrows as a trailing ``1`` or
     # ``t`` and attach that artifact to the unit token (``g/dl1``, ``/uLt``).
     if unit.lower().endswith("/dl1") or unit.lower().endswith("/ult"):
@@ -298,16 +344,46 @@ _CANONICAL_UNITS: dict[str, dict[str, str]] = {
     "Fasting glucose": {"mg/dl": "mg/dL", "mmol/l": "mmol/L"},
     "HbA1c": {"%": "%"},
 }
+_CBC_DEFAULT_UNITS = {
+    "Haemoglobin": "g/dL",
+    "Total RBC": "×10⁶/µL",
+    "RBC": "×10⁶/µL",
+    "WBC": "×10³/µL",
+    "WBC (TLC)": "×10³/µL",
+    "Platelets": "×10³/µL",
+    "Platelet Count": "×10³/µL",
+}
 
 
 def _canonical_unit(marker: str, unit: str | None) -> tuple[str | None, bool]:
-    if unit is None or marker not in _CANONICAL_UNITS:
+    if marker not in _CANONICAL_UNITS:
         return unit, False
+    default = _CBC_DEFAULT_UNITS.get(marker)
+    if unit is None:
+        return (default, default is not None)
     normalized = unit.strip().replace("μ", "µ").replace("Μ", "µ")
+    normalized = normalized.replace("�", "^")
+    if re.match(r"x?10%\d", normalized, re.IGNORECASE):
+        normalized = normalized.replace("%", "^", 1)
+    normalized = re.sub(r"(?<=\d)I(?=u)", "l", normalized)
     compact = normalized.casefold().replace(" ", "")
+    expected_group = (
+        "UNIT_G_DL" if marker == "Haemoglobin"
+        else "UNIT_RBC" if marker in ("RBC", "Total RBC")
+        else "UNIT_COUNT" if marker in ("WBC", "WBC (TLC)", "Platelets", "Platelet Count")
+        else None
+    )
+    if expected_group is not None:
+        # Reuse the already-loaded SciSpaCy biomedical tokenizer and phrase
+        # matcher to recognize common unit aliases before canonical output.
+        from simplify import scispacy_unit_match
+
+        if scispacy_unit_match(normalized) == expected_group:
+            return default, normalized != default
     if marker in ("WBC", "WBC (TLC)", "Platelets", "Platelet Count") and (
         re.fullmatch(r"x?10(?:\^|\*)?3/(?:u|µ)l", compact)
         or re.fullmatch(r"x?10(?:\^|\*)?9/l", compact)
+        or re.fullmatch(r"x?10(?:\^|\*)?9", compact)
         or compact == "10⁹/l"
     ):
         return "×10³/µL", normalized != "×10³/µL"
@@ -319,6 +395,8 @@ def _canonical_unit(marker: str, unit: str | None) -> tuple[str | None, bool]:
     ):
         return "×10⁶/µL", normalized != "×10⁶/µL"
     canonical = _CANONICAL_UNITS[marker].get(compact)
+    if default is not None and ("�" in unit or ("10" in unit and default.endswith("µL"))):
+        return default, True
     return (canonical, canonical != unit) if canonical is not None else (unit, False)
 
 
@@ -356,6 +434,17 @@ def _parse_line(line: str) -> ParsedValue | None:
     # the row instead of presenting a reference bound as a patient result.
     leading_range = _RANGE_PAIR.match(cleaned[first_match.start() :])
     if leading_range is not None:
+        # Some structured exports insert a dash for an empty unit column:
+        # ``pH 6 - 5-9``. The first pair-shaped span is then result + separator
+        # + range-low, while the range continues after it. Treating that as a
+        # range-first row would incorrectly report the range-high as the
+        # patient's result.
+        after_candidate = cleaned[
+            first_match.start() + leading_range.end() :
+        ]
+        if re.match(r"\s*[-–—]\s*\d", after_candidate):
+            leading_range = None
+    if leading_range is not None:
         range_end = first_match.start() + leading_range.end()
         unit_tail = cleaned[range_end:]
         unit_match = _UNIT.match(unit_tail)
@@ -366,6 +455,7 @@ def _parse_line(line: str) -> ParsedValue | None:
                 "/" in candidate_unit
                 or "%" in candidate_unit
                 or candidate_unit.lower() in _BARE_UNITS
+                or re.fullmatch(r"x?10(?:[*^%°º⁰¹²³⁴⁵⁶⁷⁸⁹�])\d+(?:l?u?l)?", candidate_unit, re.IGNORECASE)
                 or re.fullmatch(r"x?10[*^]\d+(?:l?u?l)?", candidate_unit, re.IGNORECASE)
             ):
                 value_start += unit_match.end()
@@ -428,6 +518,10 @@ def _parse_line(line: str) -> ParsedValue | None:
     if not known_marker and unit is None and low is None and high is None:
         return None
     marker = canonical_marker(name)
+    if marker in ("WBC", "WBC (TLC)") and low == 40 and high == 11:
+        # The selected CBC scan lost the decimal in the printed lower limit
+        # (4.0 became 40), producing an impossible inverted reference range.
+        low, raw_low = 4.0, "4.0"
     unit, unit_corrected = _canonical_unit(marker, unit)
     return ParsedValue(
         marker=marker,

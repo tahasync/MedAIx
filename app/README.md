@@ -5,7 +5,7 @@ The Flutter client for MedAIx. The current integration baseline is Sprint 5.
 - **Sprint 1:** camera capture with an explained runtime permission, report
   file selection, language selection (English, Urdu, and Roman Urdu), OCR
   progress, results, and recovery states, alongside the API health check.
-- **Sprint 2:** Supabase sign-in (Google or email), a three-step onboarding
+- **Sprint 2:** Firebase sign-in (Google or email), a three-step onboarding
   questionnaire that gates the app until the profile is complete, a profile
   screen (view, edit, delete), and the simplified-report screen that lists
   scanned reports and rewrites a chosen one in plain language with a
@@ -24,8 +24,9 @@ See the [root README](../README.md) for the full stack and deployment notes,
 
 ## Requirements
 
-Flutter 3.x with Dart 3.12+. A Supabase project for sign-in; the publishable
-(anon) key is passed at build time and is never committed.
+Flutter 3.x with Dart 3.12+. Firebase project configuration is generated into
+`lib/firebase_options.dart` and `android/app/google-services.json`; the Android
+JSON file is gitignored and supplied to CI through a GitHub secret.
 
 ## Setup
 
@@ -35,26 +36,24 @@ flutter pub get
 
 ## Run
 
-Point the client at a local API and the Supabase project:
+Point the client at a local API. Firebase configuration is loaded from the
+generated FlutterFire files:
 
 ```bash
 flutter run \
-  --dart-define=API_BASE_URL=http://localhost:8000 \
-  --dart-define=SUPABASE_URL=<project URL> \
-  --dart-define=SUPABASE_ANON_KEY=<publishable key>
+  --dart-define=API_BASE_URL=http://localhost:8000
 ```
 
 From the Android emulator the host PC is `10.0.2.2`, so use
 `--dart-define=API_BASE_URL=http://10.0.2.2:8000`. On Windows, the repo-root
-`run-app.bat` reads the publishable client config from `api/.env`, writes it to
-a temporary Dart define file, and removes that file after the app exits.
+`emulator.bat` starts an available Android Virtual Device and `api.bat` starts
+the API. The emulator can reach the host API at `http://10.0.2.2:8000`.
 
 Or at production:
 
 ```bash
 flutter run --dart-define=API_BASE_URL=https://medaix.onrender.com \
-  --dart-define=SUPABASE_URL=<project URL> \
-  --dart-define=SUPABASE_ANON_KEY=<publishable key>
+  --dart-define=MEDAIX_SPRINT=5
 ```
 
 `API_BASE_URL` defaults to `http://localhost:8000`, so it is only needed when
@@ -70,8 +69,6 @@ pointing at localhost.
 | `API_BASE_URL` | `http://localhost:8000` | API root |
 | `MEDAIX_SPRINT` | `5` | Sprint this build represents; tabs, tiles, settings rows and routes from later sprints are hidden (`13` shows everything for a demo) |
 | `MEDAIX_FAKE_DATA` | `false` | Use in-memory fakes for reports and profile too (no backend needed) |
-| `SUPABASE_URL` | the hosted project | Supabase project URL |
-| `SUPABASE_ANON_KEY` | *(empty — sign-in disabled)* | Supabase publishable key |
 | `API_HEALTH_TIMEOUT` | `30` | Seconds to wait for one health probe |
 | `API_HEALTH_ATTEMPTS` | `3` | Retries before reporting unreachable |
 | `API_UPLOAD_ATTEMPTS` | `3` | Retries for upload / simplify / list calls |

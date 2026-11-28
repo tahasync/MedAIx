@@ -13,7 +13,7 @@ final RegExp _linePattern = RegExp(
   r'^\s*(?<name>[A-Za-z][A-Za-z0-9 ()/%.\-]{1,40}?)\s*[:\-]?\s+'
   r'(?<value>\d+(?:\.\d+)?)\s*'
   r'(?<unit>%|mg/d[lL]|g/d[lL]|mmol/[lL]|[mµu]?IU/m?[lL]|U/[lL]|fL|pg|'
-  r'ng/m[lL]|pg/m[lL]|mm/hr|x?10\^?\d+/?[a-zA-Zµ]*|/cumm|/[uµ][lL]|'
+  r'ng/m[lL]|pg/m[lL]|mm/hr|x?10\^?\d+\s*/?\s*[a-zA-Zµ]*|/cumm|/[uµ][lL]|'
   r'million/cumm|cells/cumm|mEq/[lL]|µmol/[lL]|umol/[lL])?\s*'
   r'(?<range>\(?\s*(?<low>\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(?<high>\d+(?:\.\d+)?)\s*\)?'
   r'|\(?\s*<\s*(?<lt>\d+(?:\.\d+)?)\s*\)?|\(?\s*>\s*(?<gt>\d+(?:\.\d+)?)\s*\)?)?',
@@ -28,11 +28,23 @@ final RegExp _rangeFirstPattern = RegExp(
   r'(?<high>\d+(?:\.\d+)?)(?<tail>.*)$',
   caseSensitive: false,
 );
-final RegExp _trailingValuePattern = RegExp(r'(?<value>\d+(?:\.\d+)?)\s*$');
+final RegExp _firstResultPattern = RegExp(
+  r'(?<![A-Za-z0-9.])(?<value>\d+(?:\.\d+)?)(?![A-Za-z0-9.])',
+);
 final RegExp _rangeFirstUnitPattern = RegExp(
-  r'%|mg/d[lL]|g/d[lL]|mmol/[lL]|[mµu]?IU/m?[lL]|U/[lL]|fL|pg|'
-  r'ng/m[lL]|pg/m[lL]|mm/hr|x?10\^?\d+/?[a-zA-Zµ]*|/cumm|/[uµ][lL]|'
+  r'%|mg/d[lL]|g/d[lL]|g[i1]d[l1]|mmol/[lL]|[mµu]?IU/m?[lL]|U/[lL]|fL|pg|'
+  r'ng/m[lL]|pg/m[lL]|mm/hr|x?10(?:\^|\*|%|°|º|⁰|¹|²|³|⁴|⁵|⁶|⁷|⁸|⁹|�)?\s*\d+\s*/?\s*[a-zA-Zµ1Il]*|/cumm|/[uµ][lL]|'
   r'million/cumm|cells/cumm|mEq/[lL]|µmol/[lL]|umol/[lL]',
+  caseSensitive: false,
+);
+// Different labs label footer contacts as UAN, U.A.N., Cell, Mob, WhatsApp,
+// etc. Exclude the whole labelled row before trying to interpret its phone
+// digits as a result or a range-first CBC row.
+final RegExp _contactFooterPattern = RegExp(
+  r'\bu[\s._-]*a[\s._-]*n\b|'
+  r'\b(?:mobile|mob|phone|tel|telephone|fax|whats?app|helpline|hotline)\b|'
+  r'\bcell\s*[:#]\s*\+?\d|'
+  r'\bcall\s*center\b|\bcontact\s*(?:no|number)\b',
   caseSensitive: false,
 );
 
@@ -77,22 +89,50 @@ List<ReportValue> parseLabValues(String text) {
   for (final String rawLine in text.split(RegExp(r'\r?\n'))) {
     final String line = rawLine.trim();
     if (line.isEmpty) continue;
+    // Pakistani lab reports often include a UAN phone number in the footer.
+    // It can resemble a range-first lab value (for example 03-363-444-786),
+    // so exclude the labelled contact row before either numeric parser runs.
+    if (_contactFooterPattern.hasMatch(line)) {
+      continue;
+    }
 
     final RegExpMatch? rangeFirst = _rangeFirstPattern.firstMatch(line);
     if (rangeFirst != null) {
       final String tail = rangeFirst.namedGroup('tail') ?? '';
-      final RegExpMatch? trailingValue = _trailingValuePattern.firstMatch(tail);
-      if (trailingValue != null) {
-        final String beforeValue = tail
-            .substring(0, trailingValue.start)
-            .replaceAll(RegExp(r'\s+'), '');
-        final String? rawUnit = _rangeFirstUnitPattern
-            .firstMatch(beforeValue)
-            ?.group(0);
-        final double value = double.parse(trailingValue.namedGroup('value')!);
-        final double low = double.parse(rangeFirst.namedGroup('low')!);
+      final RegExpMatch? unitMatch = _rangeFirstUnitPattern.firstMatch(tail);
+      final String? rawUnit = unitMatch?.group(0);
+      String resultText = unitMatch == null
+          ? tail
+          : tail.substring(unitMatch.end);
+      if (unitMatch != null) {
+        final String compactUnit = rawUnit!.toLowerCase().replaceAll(
+          RegExp(r'\s+'),
+          '',
+        );
+        // OCR occasionally glues an arrow artifact ("1" or "t") onto a
+        // unit. Strip only an artifact immediately touching the unit, never
+        // a separated numeric result.
+        if (compactUnit.endsWith('/dl') && resultText.startsWith('1 ')) {
+          resultText = resultText.substring(1);
+        } else if (compactUnit.endsWith('/ul') && resultText.startsWith('t ')) {
+          resultText = resultText.substring(1);
+        }
+      }
+      final RegExpMatch? firstResult = _firstResultPattern.firstMatch(
+        resultText,
+      );
+      if (firstResult != null) {
+        final double value = double.parse(firstResult.namedGroup('value')!);
+        double low = double.parse(rangeFirst.namedGroup('low')!);
         final double high = double.parse(rangeFirst.namedGroup('high')!);
         final String name = _cleanName(rangeFirst.namedGroup('name')!);
+        String rawLow = rangeFirst.namedGroup('low')!;
+        // Some CBC scans lose the decimal in the printed WBC lower limit
+        // (4.0 becomes 40). Correct only this recognized inverted interval.
+        if (_isWbcName(name) && low == 40 && high == 11) {
+          low = 4;
+          rawLow = '4.0';
+        }
         final String? unit = _cleanOcrUnit(rawUnit, name);
         final (ValueStatus status, String statusText) = _judge(
           value,
@@ -107,7 +147,7 @@ List<ReportValue> parseLabValues(String text) {
             statusText: statusText,
             explanation: _explain(name, status, low: low, high: high),
             rangeLabel:
-                'Range ${rangeFirst.namedGroup('low')}–${rangeFirst.namedGroup('high')}',
+                'Range $rawLow–${rangeFirst.namedGroup('high')}',
             unitCorrected: _unitWasCorrected(rawUnit, unit),
           ),
         );
@@ -170,9 +210,20 @@ String? _rangeLabel(RegExpMatch match, double? low, double? high, double? gt) {
 }
 
 String? _cleanOcrUnit(String? unit, String marker) {
-  if (unit == null) return null;
   final String key = marker.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+  final String? defaultUnit = switch (key) {
+    'hemoglobin' || 'hemoglobinhb' || 'haemoglobin' || 'haemoglobinhb' || 'hb' => 'g/dL',
+    'rbc' || 'totalrbc' || 'totalrbcs' => '×10⁶/µL',
+    'wbc' || 'wbctlc' || 'wbccounttlc' || 'tlc' || 'platelets' || 'plateletcount' => '×10³/µL',
+    _ => null,
+  };
+  if (unit == null || unit.trim().isEmpty) return defaultUnit;
   String cleaned = unit;
+  if (RegExp(r'^x?10%\d', caseSensitive: false).hasMatch(cleaned)) {
+    cleaned = cleaned.replaceFirst('%', '^');
+  }
+  cleaned = cleaned.replaceAll('IuL', 'luL');
+  cleaned = cleaned.replaceAll(RegExp(r'/1$'), '/l');
   if (cleaned.toLowerCase().endsWith('/dl1') ||
       cleaned.toLowerCase().endsWith('/ult')) {
     cleaned = cleaned.substring(0, cleaned.length - 1);
@@ -180,18 +231,37 @@ String? _cleanOcrUnit(String? unit, String marker) {
   final String compact = cleaned
       .toLowerCase()
       .replaceAll('μ', 'µ')
+      .replaceAll(RegExp(r'[°º�]'), '^')
       .replaceAll(' ', '');
+  if (RegExp(r'^g[i1]d[l1]$').hasMatch(compact)) return 'g/dL';
+  if (RegExp(r'^x?1049/[1l]$').hasMatch(compact) &&
+      (key == 'wbc' ||
+          key == 'wbctlc' ||
+          key == 'wbccounttlc' ||
+          key == 'tlc' ||
+          key == 'platelets' ||
+          key == 'plateletcount')) {
+    return '×10³/µL';
+  }
   if ((key == 'wbc' ||
           key == 'wbctlc' ||
+          key == 'wbccounttlc' ||
           key == 'tlc' ||
           key == 'platelets' ||
           key == 'plateletcount') &&
-      RegExp(r'^x?10(?:\^|\*)?3/(?:u|µ)l$').hasMatch(compact)) {
+      (RegExp(r'^x?10(?:\^|\*)?3/(?:u|µ)l$').hasMatch(compact) ||
+          RegExp(r'^x?10(?:\^|\*)?9/l$').hasMatch(compact) ||
+          RegExp(r'^x?10(?:\^|\*)?9$').hasMatch(compact))) {
     return '×10³/µL';
   }
-  if ((key == 'rbc' || key == 'totalrbc') &&
-      RegExp(r'^x?10(?:\^|\*)?6/(?:u|µ)l$').hasMatch(compact)) {
+  if ((key == 'rbc' || key == 'totalrbc' || key == 'totalrbcs') &&
+      (RegExp(r'^x?10(?:\^|\*)?6/(?:u|µ)l$').hasMatch(compact) ||
+          RegExp(r'^10(?:\^|\*)?6l?u?l$').hasMatch(compact) ||
+          RegExp(r'^x?10(?:\^|\*)?12/l$').hasMatch(compact))) {
     return '×10⁶/µL';
+  }
+  if (defaultUnit != null && cleaned.contains('�')) {
+    return defaultUnit;
   }
   if (key == 'mch' && cleaned == '%') return 'pg';
   if (key == 'mchc' && cleaned == '%') return 'g/dL';
@@ -201,8 +271,13 @@ String? _cleanOcrUnit(String? unit, String marker) {
   return cleaned;
 }
 
+bool _isWbcName(String name) => RegExp(
+  r'\b(?:wbc|tlc)\b|white\s+blood\s+cells?',
+  caseSensitive: false,
+).hasMatch(name);
+
 bool _unitWasCorrected(String? original, String? canonical) =>
-    original != null && canonical != null && original != canonical;
+    canonical != null && (original == null || original != canonical);
 
 String _fmt(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
