@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^2.6.1
-  material_ui: ^1.2.0
+  material_ui: ^1.11.1
   http: ^1.2.2
   # File selection and camera capture for Sprint 1 OCR.
   # Pinned to >=13 because 8.x's Android module compiles against API 34 and
