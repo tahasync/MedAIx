@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:material_ui/material_ui.dart';
 import 'package:tahasync_medaix/core/brand/brand.dart';
 import 'package:tahasync_medaix/core/widgets/app_banner.dart';
 import 'package:tahasync_medaix/core/widgets/buttons.dart';
@@ -13,6 +12,7 @@ import 'package:tahasync_medaix/core/widgets/pressable.dart';
 import 'package:tahasync_medaix/data/fake/fake_repositories.dart';
 import 'package:tahasync_medaix/features/settings/providers/settings_providers.dart';
 import 'package:tahasync_medaix/theme/app_theme.dart';
+
 import 'support/test_app.dart';
 
 void main() {

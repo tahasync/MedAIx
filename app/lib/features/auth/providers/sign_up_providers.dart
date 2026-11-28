@@ -1,5 +1,5 @@
 /// Screen 1 of the questionnaire ("Create your account"): the answers live
-/// here, in memory only, until the Supabase session exists. They are then
+/// here, in memory only, until the verified Firebase session exists. They are then
 /// handed to onboarding, which writes them to `/profile`, and cleared.
 library;
 
@@ -15,8 +15,8 @@ enum SignUpStage {
   /// Name, email, password, date of birth, sex at birth, consents.
   form,
 
-  /// "We sent a code to …": the 6-digit email confirmation.
-  code,
+  /// "We sent a verification link to …" Firebase email confirmation.
+  verifyEmail,
 }
 
 @immutable
@@ -31,13 +31,10 @@ class SignUpState {
     this.sexAtBirth,
     this.terms = false,
     this.healthData = false,
-    this.code = '',
     this.pending = false,
     this.error,
     this.info,
   });
-
-  static const int codeLength = 6;
 
   final SignUpStage stage;
   final String name;
@@ -50,7 +47,6 @@ class SignUpState {
   final String? sexAtBirth;
   final bool terms;
   final bool healthData;
-  final String code;
   final bool pending;
 
   /// Plain-language failure, already safe to show.
@@ -62,7 +58,10 @@ class SignUpState {
   bool get nameValid => ProfileValidation.name(name) == null;
   bool get emailValid => ProfileValidation.email(email) == null;
   bool get passwordLongEnough => ProfileValidation.passwordLongEnough(password);
-  bool get passwordHasLetter => ProfileValidation.passwordHasLetter(password);
+  bool get passwordHasUppercase =>
+      ProfileValidation.passwordHasUppercase(password);
+  bool get passwordHasLowercase =>
+      ProfileValidation.passwordHasLowercase(password);
   bool get passwordHasNumber => ProfileValidation.passwordHasNumber(password);
   bool get passwordValid => ProfileValidation.password(password) == null;
   bool get dateOfBirthValid => dateOfBirth != null;
@@ -77,8 +76,6 @@ class SignUpState {
       dateOfBirthValid &&
       sexValid &&
       consentsValid;
-
-  bool get canVerify => code.length == codeLength;
 
   /// What `/profile` needs from this screen once the session exists.
   ProfileDraft toProfileDraft() => ProfileDraft(
@@ -100,7 +97,6 @@ class SignUpState {
     String? sexAtBirth,
     bool? terms,
     bool? healthData,
-    String? code,
     bool? pending,
     String? error,
     bool clearError = false,
@@ -119,7 +115,6 @@ class SignUpState {
       sexAtBirth: sexAtBirth ?? this.sexAtBirth,
       terms: terms ?? this.terms,
       healthData: healthData ?? this.healthData,
-      code: code ?? this.code,
       pending: pending ?? this.pending,
       error: clearError ? null : (error ?? this.error),
       info: clearInfo ? null : (info ?? this.info),
@@ -158,14 +153,9 @@ class SignUpController extends Notifier<SignUpState> {
 
   void setHealthData(bool value) => state = state.copyWith(healthData: value);
 
-  void setCode(String value) =>
-      state = state.copyWith(code: value, clearError: true);
-
   // ---- Flow ----
 
-  /// Creates the Supabase account. Moves to the code step when the project
-  /// confirms emails; otherwise the session exists already and onboarding
-  /// takes over.
+  /// Creates the Firebase account and sends an email verification link.
   Future<void> submit() async {
     if (!state.canSubmit || state.pending) return;
     state = state.copyWith(pending: true, clearError: true, clearInfo: true);
@@ -173,25 +163,22 @@ class SignUpController extends Notifier<SignUpState> {
         .read(authGatewayProvider)
         .signUp(email: state.email, password: state.password);
     if (result.message != null) {
-      state = state.copyWith(
-        pending: false,
-        error: '${result.message} No account was created.',
-      );
+      state = state.copyWith(pending: false, error: result.message);
       return;
     }
-    if (result.needsEmailConfirmation) {
-      state = state.copyWith(pending: false, stage: SignUpStage.code);
+    if (result.needsEmailVerification) {
+      state = state.copyWith(pending: false, stage: SignUpStage.verifyEmail);
       return;
     }
     _handOff();
   }
 
-  Future<void> verifyCode() async {
-    if (!state.canVerify || state.pending) return;
+  Future<void> verifyEmail() async {
+    if (state.pending) return;
     state = state.copyWith(pending: true, clearError: true, clearInfo: true);
     final AuthResult result = await ref
         .read(authGatewayProvider)
-        .verifyEmailCode(email: state.email, code: state.code);
+        .checkEmailVerification();
     if (result.message != null) {
       state = state.copyWith(
         pending: false,
@@ -202,27 +189,26 @@ class SignUpController extends Notifier<SignUpState> {
     _handOff();
   }
 
-  Future<void> resendCode() async {
+  Future<void> resendVerificationEmail() async {
     if (state.pending) return;
     state = state.copyWith(pending: true, clearError: true, clearInfo: true);
     final AuthResult result = await ref
         .read(authGatewayProvider)
-        .resendEmailCode(email: state.email);
+        .resendEmailVerification(email: state.email);
     state = state.copyWith(
       pending: false,
       error: result.message == null
           ? null
           : '${result.message} Your details are still here.',
       info: result.message == null
-          ? 'We sent a new code to ${state.email}.'
+          ? 'We sent a new verification link to ${state.email}.'
           : null,
     );
   }
 
-  /// Back from the code step to fix the email or password.
+  /// Back from the verification step to fix the email or password.
   void backToForm() => state = state.copyWith(
     stage: SignUpStage.form,
-    code: '',
     clearError: true,
     clearInfo: true,
   );

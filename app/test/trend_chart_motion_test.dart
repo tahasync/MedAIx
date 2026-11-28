@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tahasync_medaix/features/reports/data/report_models.dart';
 import 'package:tahasync_medaix/features/reports/ui/trend_chart.dart';
 import 'package:tahasync_medaix/theme/app_theme.dart';

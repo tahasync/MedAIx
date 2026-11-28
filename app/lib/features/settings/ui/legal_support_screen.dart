@@ -1,7 +1,7 @@
 /// In-app policy and support pages linked from Settings.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/legal/legal_constants.dart';
 import '../../../core/widgets/widgets.dart';

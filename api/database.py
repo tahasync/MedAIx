@@ -90,26 +90,46 @@ def get_db():
         db.close()
 
 
-def rename_legacy_user_uid() -> None:
-    """Rename an older ``users.firebase_uid`` column to ``supabase_uid``.
+def migrate_auth_uid(bind=None) -> int:
+    """Backfill the neutral auth UID without removing either legacy column.
 
-    ``create_all`` does not alter an existing column. Local databases created
-    before Supabase Auth still have ``firebase_uid``, and queries against
-    ``supabase_uid`` would fail until the name is updated.
+    This is an expand-only migration so old Supabase and current Firebase API
+    versions can safely share a database during rollout. It supports tables
+    that started with ``supabase_uid``, ``firebase_uid`` or ``auth_uid``.
+    Returns the number of rows backfilled.
     """
     from sqlalchemy import inspect, text
 
-    inspector = inspect(engine)
+    target = bind if bind is not None else engine
+    inspector = inspect(target)
     if not inspector.has_table("users"):
-        return
+        return 0
+
     columns = {column["name"] for column in inspector.get_columns("users")}
-    if "firebase_uid" in columns and "supabase_uid" not in columns:
-        with engine.begin() as connection:
-            connection.execute(
-                text(
-                    "ALTER TABLE users RENAME COLUMN firebase_uid TO supabase_uid"
-                )
+    if "auth_uid" not in columns:
+        with target.begin() as connection:
+            connection.execute(text("ALTER TABLE users ADD COLUMN auth_uid VARCHAR"))
+        columns.add("auth_uid")
+
+    identity_sources = [
+        column for column in ("firebase_uid", "supabase_uid") if column in columns
+    ]
+    if not identity_sources:
+        return 0
+
+    source_expression = "COALESCE(" + ", ".join(identity_sources) + ")"
+    with target.begin() as connection:
+        result = connection.execute(
+            text(
+                "UPDATE users "
+                f"SET auth_uid = {source_expression} "
+                "WHERE auth_uid IS NULL AND "
+                f"{source_expression} IS NOT NULL"
             )
+        )
+    # The model's unique index is created by add_missing_user_columns. A
+    # duplicate legacy identity therefore fails closed instead of being merged.
+    return int(result.rowcount or 0)
 
 
 def _portable_column_type(column_type: object) -> str:
@@ -150,6 +170,9 @@ def add_missing_user_columns(bind=None) -> list[str]:
     target = bind if bind is not None else engine
     added = _add_missing_columns(User, bind)
     added.extend(_add_missing_columns(Report, bind))
+    if inspect(target).has_table(User.__tablename__):
+        for index in User.__table__.indexes:
+            index.create(target, checkfirst=True)
     if inspect(target).has_table(Report.__tablename__):
         for index in Report.__table__.indexes:
             index.create(target, checkfirst=True)

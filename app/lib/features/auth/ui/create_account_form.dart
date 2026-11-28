@@ -3,10 +3,9 @@
 /// Six required items gate the CTA; then the 6-digit email code step.
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/widgets.dart';
 import '../../../theme/app_theme.dart';
@@ -24,8 +23,8 @@ class CreateAccountForm extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final SignUpState s = ref.watch(signUpProvider);
     return StateSwitcher(
-      child: s.stage == SignUpStage.code
-          ? _CodeStep(key: const ValueKey('code'), state: s)
+      child: s.stage == SignUpStage.verifyEmail
+          ? _VerifyEmailStep(key: const ValueKey('verify-email'), state: s)
           : _FormStep(
               key: const ValueKey('form'),
               state: s,
@@ -207,7 +206,7 @@ class _FormStepState extends ConsumerState<_FormStep> {
   }
 }
 
-/// 1.3's rule as three lines that turn into checks when satisfied.
+/// Firebase's enforced password policy, shown as checks while typing.
 class _PasswordChecklist extends StatelessWidget {
   const _PasswordChecklist({required this.state});
 
@@ -220,9 +219,16 @@ class _PasswordChecklist extends StatelessWidget {
       children: [
         _Requirement(
           met: state.passwordLongEnough,
-          text: '8 or more characters',
+          text: '10 or more characters',
         ),
-        _Requirement(met: state.passwordHasLetter, text: 'At least one letter'),
+        _Requirement(
+          met: state.passwordHasUppercase,
+          text: 'At least one uppercase letter',
+        ),
+        _Requirement(
+          met: state.passwordHasLowercase,
+          text: 'At least one lowercase letter',
+        ),
         _Requirement(met: state.passwordHasNumber, text: 'At least one number'),
       ],
     );
@@ -268,37 +274,21 @@ class _Requirement extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// The 6-digit code
+// Firebase email verification
 // ---------------------------------------------------------------------------
 
-class _CodeStep extends ConsumerStatefulWidget {
-  const _CodeStep({super.key, required this.state});
+class _VerifyEmailStep extends ConsumerWidget {
+  const _VerifyEmailStep({super.key, required this.state});
 
   final SignUpState state;
 
   @override
-  ConsumerState<_CodeStep> createState() => _CodeStepState();
-}
-
-class _CodeStepState extends ConsumerState<_CodeStep> {
-  late final TextEditingController _code = TextEditingController(
-    text: widget.state.code,
-  );
-
-  SignUpController get _n => ref.read(signUpProvider.notifier);
-
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final SignUpState s = widget.state;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final SignUpState s = state;
     final bool busy = s.pending;
     final c = context.colors;
     final TextTheme text = Theme.of(context).textTheme;
+    final SignUpController controller = ref.read(signUpProvider.notifier);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -308,34 +298,15 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const CardTag(icon: LucideIcons.mail, label: 'Check your email'),
-              Text('We sent a code to ${s.email}', style: text.bodyMedium),
+              Text(
+                'We sent a verification link to ${s.email}',
+                style: text.bodyMedium,
+              ),
               const SizedBox(height: AppSpace.xs),
               Text(
-                'Enter the 6-digit code from the email to confirm your '
-                'account.',
+                'Open the email and tap the link to verify your account. '
+                'Then return here and check your email.',
                 style: text.bodySmall?.copyWith(color: c.muted),
-              ),
-              const SizedBox(height: AppSpace.xl),
-              TextField(
-                key: const Key('signup-code'),
-                controller: _code,
-                enabled: !busy,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(SignUpState.codeLength),
-                ],
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                onChanged: _n.setCode,
-                onSubmitted: (_) =>
-                    s.canVerify && !busy ? _n.verifyCode() : null,
-                decoration: const InputDecoration(
-                  labelText: '6-digit code',
-                  prefixIcon: Icon(LucideIcons.keyRound),
-                  counterText: '',
-                ),
               ),
               if (s.info != null) ...[
                 const SizedBox(height: AppSpace.lg),
@@ -346,21 +317,21 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
               ],
               const SizedBox(height: AppSpace.xl),
               PrimaryButton(
-                label: 'Confirm code',
+                label: 'I verified my email',
                 loading: busy,
-                onPressed: s.canVerify && !busy ? _n.verifyCode : null,
+                onPressed: busy ? null : controller.verifyEmail,
               ),
               const SizedBox(height: AppSpace.xs),
               Wrap(
                 alignment: WrapAlignment.center,
                 children: [
                   LinkButton(
-                    label: 'Send a new code',
-                    onPressed: busy ? null : _n.resendCode,
+                    label: 'Send another link',
+                    onPressed: busy ? null : controller.resendVerificationEmail,
                   ),
                   LinkButton(
                     label: 'Use a different email',
-                    onPressed: busy ? null : _n.backToForm,
+                    onPressed: busy ? null : controller.backToForm,
                   ),
                 ],
               ),

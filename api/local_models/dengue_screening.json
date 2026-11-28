@@ -1,0 +1,114 @@
+{
+  "model_type": "medaix_logistic_v1",
+  "model_version": "dengue-logistic-v1",
+  "trained_at_utc": "2026-10-30T23:52:07.341532+00:00",
+  "dataset_sha256": "2b0e8b008e4fbfeb55a589c4619031e32a53ab95ae94092b68a23f601955ad2a",
+  "dataset_rows": 989,
+  "positive_rows": 644,
+  "negative_rows": 345,
+  "numeric_features": [
+    "age",
+    "hemoglobin_g_dl",
+    "wbc_count",
+    "platelet_count",
+    "platelet_distribution_width"
+  ],
+  "gender_categories": [
+    "Female",
+    "Male",
+    "Child"
+  ],
+  "coefficients": [
+    0.7355230265308116,
+    -0.06738977828302077,
+    -0.04272691188264558,
+    -0.8598124221205349,
+    -0.6332086945412075,
+    -0.08825308954981723,
+    0.03816536366808328,
+    -0.02319567664091061,
+    -0.014969617081894133
+  ],
+  "numeric_medians": {
+    "age": 40.0,
+    "hemoglobin_g_dl": 13.7,
+    "wbc_count": 3200.0,
+    "platelet_count": 93000.0,
+    "platelet_distribution_width": 17.8
+  },
+  "numeric_means": {
+    "age": 42.19919110212336,
+    "hemoglobin_g_dl": 13.71294236602629,
+    "wbc_count": 4310.414560161779,
+    "platelet_count": 114351.1435793731,
+    "platelet_distribution_width": 22.75187057633974
+  },
+  "numeric_scales": {
+    "age": 20.930521092367968,
+    "hemoglobin_g_dl": 1.4833604682549215,
+    "wbc_count": 2321.322173459182,
+    "platelet_count": 88692.16638187514,
+    "platelet_distribution_width": 14.560054119925534
+  },
+  "numeric_ranges": {
+    "age": {
+      "minimum": 3.0,
+      "maximum": 120.0
+    },
+    "hemoglobin_g_dl": {
+      "minimum": 11.0,
+      "maximum": 25.0
+    },
+    "wbc_count": {
+      "minimum": 2000.0,
+      "maximum": 10900.0
+    },
+    "platelet_count": {
+      "minimum": 10000.0,
+      "maximum": 500000.0
+    },
+    "platelet_distribution_width": {
+      "minimum": 1.0,
+      "maximum": 215.0
+    }
+  },
+  "excluded_features": {
+    "differential_count": "binary 0/1 values with unclear definition in the dataset",
+    "rbc_count": "binary 0/1 values with unclear definition in the dataset"
+  },
+  "evaluation": {
+    "holdout_test": {
+      "threshold": 0.5,
+      "accuracy": 0.8787878787878788,
+      "precision": 0.8671328671328671,
+      "recall": 0.9612403100775194,
+      "specificity": 0.7246376811594203,
+      "f1": 0.911764705882353,
+      "roc_auc": 0.9242781709920234,
+      "brier_score": 0.09872969610096827,
+      "true_positive": 124,
+      "true_negative": 50,
+      "false_positive": 19,
+      "false_negative": 5
+    },
+    "five_fold_cv": {
+      "roc_auc": {
+        "mean": 0.8991510785305022,
+        "standard_deviation": 0.031687011608782914
+      },
+      "recall": {
+        "mean": 0.9565770348837209,
+        "standard_deviation": 0.032226106361084285
+      },
+      "specificity": {
+        "mean": 0.7913043478260869,
+        "standard_deviation": 0.06920195006558447
+      },
+      "brier_score": {
+        "mean": 0.10032368154791274,
+        "standard_deviation": 0.014929387359648195
+      }
+    }
+  },
+  "intended_use": "local research/demo classification; not for patient diagnosis or treatment"
+}

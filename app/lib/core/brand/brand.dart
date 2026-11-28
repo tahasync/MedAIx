@@ -8,8 +8,8 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/providers/auth_providers.dart';
 import '../../features/settings/providers/settings_providers.dart';
@@ -121,7 +121,7 @@ class SplashScreen extends StatelessWidget {
   }
 }
 
-/// Shown while Supabase restores the saved account session on startup.
+/// Shown while Firebase restores the saved account session on startup.
 class AccountLoadingScreen extends ConsumerWidget {
   const AccountLoadingScreen({super.key});
 

@@ -1,8 +1,8 @@
 # MedAIx
 
 MedAIx helps patients review photographed lab reports. The current Sprint 5
-release connects report upload and OCR, deterministic plain-language
-simplification, Supabase sign-in and profile storage, numeric risk trends, and
+release connects report upload and OCR, SciSpaCy-backed biomedical parsing with glossary-controlled plain-language
+simplification, Firebase sign-in, Neon-backed profile storage, numeric risk trends, and
 condition-aware wellness logging in one account-scoped flow. Later roadmap
 features such as medication safety, medicine scanning, doctor matching, and QR
 sharing are not part of this release.
@@ -10,22 +10,23 @@ sharing are not part of this release.
 > **Current milestone: Sprint 5 (Wk 9–10) — Integration Pass 1.** See
 > [`docs/roadmap.md`](docs/roadmap.md) for scope, checks, and limitations.
 >
-> **Android version:** `0.1.7+8` — local release tag `v0.1.7`.
-> This release improves scanned-report trend readability, bounds multi-page OCR
-> memory use, and keeps API requests responsive during OCR. See
-> [`release-notes/v0.1.7.md`](release-notes/v0.1.7.md) and [`CHANGELOG.md`](CHANGELOG.md).
+> **Android version:** `0.1.8+9` — local release tag `v0.1.8`.
+> This release improves authentication and account controls, normalizes scanned
+> CBC result units for trend charts, and makes update notes easier to read on
+> phones. See [`release-notes/v0.1.8.md`](release-notes/v0.1.8.md) and
+> [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Live
 
 | | |
 |---|---|
 | API | <https://medaix.onrender.com> |
-| Health | <https://medaix.onrender.com/health> — reports the active `postgres` or `sqlite` backend |
+| Health | <https://medaix.onrender.com/health> — returns a minimal liveness status |
 | API docs | `/docs` and `/openapi.json` are disabled when `ENV=production`; available in other environments |
 
-The `database` field reports which backend is actually serving requests —
-`postgres` or `sqlite`. A `sqlite` value means the deploy is writing to an
-ephemeral disk and data will be lost on restart.
+Production `/health` returns only `{"status":"ok"}`. Non-production
+environments also report the configured database backend for diagnostics; the
+public production endpoint does not disclose it.
 
 ## Stack
 
@@ -33,7 +34,8 @@ ephemeral disk and data will be lost on restart.
 |---|---|
 | Frontend | Flutter + Riverpod |
 | Backend | FastAPI + SQLAlchemy |
-| Auth | Supabase Auth (Google + email); API verifies the JWT against the project JWKS |
+| NLP simplification | SciSpaCy `en_core_sci_sm` biomedical pipeline + reviewed glossary, preserving report values |
+| Auth | Firebase Authentication (Google + email); API verifies Firebase ID tokens |
 | Database | Neon Postgres (pooled); SQLite is isolated to API tests |
 | Hosting | Render free web service |
 | CI/CD | GitHub Actions |
@@ -52,7 +54,7 @@ Zero paid infrastructure.
 ├── release-notes/       versioned notes shown in the app update dialog
 ├── CHANGELOG.md         version history
 └── .github/workflows/
-    ├── api-deploy.yml   on api/**  — tests, main-only Render deploy, then health check
+    ├── api-deploy.yml   on api/** or render.yaml — tests, main-only Render deploy, then health check
     ├── app-build.yml    on app/** on main or v* tags — tests and signs APKs; tags publish releases
     ├── app-build-sprint.yml — validates app/** and builds the Sprint 5 debug APK artifact
     └── keep-alive.yml   cron */10  — keeps the free instance awake
@@ -81,15 +83,16 @@ cd api
 - Swagger: <http://localhost:8000/docs>
 - Tests: `uv run pytest -v`
 
-Endpoints other than `/health` require `Authorization: Bearer <Supabase access
-token>`. See [`api/.env.example`](api/.env.example) for `SUPABASE_URL`.
+Endpoints other than `/health` require `Authorization: Bearer <Firebase ID
+token>`. Set the required `FIREBASE_PROJECT_ID` on the API.
 
 | Route | Sprint | Purpose |
 |---|---|---|
 | `POST /upload-report` | 1 | OCR a report image/PDF and store extracted text; retry-safe with `upload_id` |
-| `POST /simplify-report` | 2 | Build a deterministic plain-language report summary |
+| `POST /simplify-report` | 2 | Use SciSpaCy and the reviewed glossary to build a deterministic plain-language report summary |
 | `GET /reports` | 2 | The signed-in user's reports, newest first |
 | `GET/PUT/DELETE /profile` | 2 | Onboarding answers and profile CRUD |
+| `DELETE /account` | 6 | Deletes API data after recent Firebase reauthentication; the client then removes the Firebase sign-in |
 | `GET /risk-trends` | 3 | Numeric lab trends and rule-based alerts |
 | `GET/POST /wellness/log` | 4 | Account-scoped daily wellness totals and entries |
 
@@ -104,14 +107,14 @@ Requires Flutter.
 cd app
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://localhost:8000 \
-  --dart-define=SUPABASE_ANON_KEY=<publishable key>
+  --dart-define=MEDAIX_SPRINT=5
 ```
 
-On Windows with the Android emulator, `emulator.bat` starts Pixel 4 with host
-GPU, `backend.bat` runs the API in a separate shell after verifying its active
-database is PostgreSQL/Neon, and `run-app.bat` uses a temporary Dart define file
-to read the Supabase client config without printing it. `run-pixel4.bat` and
-`run-backend.bat` remain aliases for the canonical scripts.
+On Windows with the Android emulator, `emulator.bat` starts an available AVD
+with host GPU, and `api.bat` runs the API in a separate shell after verifying
+its active database is PostgreSQL/Neon. Android Firebase settings come from the
+gitignored `google-services.json`; CI writes it from
+`FIREBASE_ANDROID_CONFIG_JSON` before building.
 
 ### Database
 
@@ -124,23 +127,27 @@ application, so they cannot connect to or modify Neon.
 
 ## Deployment
 
-Pushing changes under `api/` to any branch or opening a matching pull request
-runs `uv run pytest -q`. A push to `main` runs the same gate, calls the Render
-deploy hook, and checks `/health`; a manual run deploys only when its ref is
-`main`. The workflow fails if the deploy-hook secret is missing or the health
-check does not pass.
+Pushing changes under `api/` or changes to `render.yaml` to any branch or
+opening a matching pull request runs `uv run pytest -q`. A push to `main` runs
+the same gate, calls the Render deploy hook, and checks `/health`; a manual run
+deploys only when its ref is `main`. The workflow fails if the deploy-hook
+secret is missing or the health check does not pass. Render builds the API from
+`api/Dockerfile`, and its `DATABASE_URL` must be Neon pooled PostgreSQL.
 
 Pushing app changes to `main` runs Flutter analyze and tests, then uploads a
 signed APK artifact. Pushing a version tag that matches `app/pubspec.yaml`
-(for example, `v0.1.7` for `0.1.7+8`) runs the same gates, verifies the APK
-signature, and publishes the APK with the matching release notes. Tag builds
-use repository secrets; never commit signing files or client keys. The Sprint
-workflow builds a debug APK artifact for demos.
+(for example, `v0.1.8` for `0.1.8+9`) runs the same gates, verifies the APK
+signature, and publishes the APK with the matching release notes through the
+GitHub CLI. Tag builds use repository secrets; never commit signing files or
+client keys. The Sprint workflow builds a debug APK artifact for demos.
 
-The app checks GitHub's latest published release and shows its notes in an
-update dialog once per app session. For a new dialog, bump `app/pubspec.yaml`,
-add matching `release-notes/vX.Y.Z.md`, update `CHANGELOG.md` and this README,
-then make a local `vX.Y.Z` tag. The dialog appears after that tag is pushed and
+The app checks GitHub's latest published release and shows an update dialog
+once per app session when a newer version is available. The dialog compares the
+installed and available versions, formats GitHub Markdown release notes for a
+small screen, and offers **Update now** (download the APK) or **Remind me
+later**. For each release, bump `app/pubspec.yaml`, add matching
+`release-notes/vX.Y.Z.md`, update `CHANGELOG.md` and this README, then create a
+local `vX.Y.Z` tag. The dialog becomes available after the tag is pushed and
 the release workflow publishes the signed APK; a local tag alone does not
 publish an update.
 
@@ -148,8 +155,8 @@ publish an update.
 |---|---|
 | `RENDER_DEPLOY_HOOK_URL` | Render deploy hook, called by `api-deploy.yml` |
 | `ANDROID_SIGNING_KEY` + keystore password/alias/key | APK signing |
-| `SUPABASE_ANON_KEY` | Supabase publishable client key supplied at build time |
-| `API_BASE_URL`, `API_HEALTH_URL`, `SUPABASE_URL` | Repository variables, not secrets |
+| `FIREBASE_ANDROID_CONFIG_JSON` | Firebase Android app config used by the APK workflow |
+| `API_BASE_URL`, `API_HEALTH_URL`, `FLUTTER_VERSION` | Repository variables, not secrets |
 
 `DATABASE_URL` is configured in the **Render service environment** with Neon’s
 pooled PostgreSQL connection string; it is never stored in GitHub or the

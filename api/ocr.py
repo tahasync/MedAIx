@@ -303,14 +303,20 @@ def extract_text(
     primary = _read_pass(prepared, tesseract_language, _TESSERACT_CONFIG)
     result_text, mean_confidence = primary
 
-    # Sparse or uncertain pages often have a table/layout that PSM 4 segments
-    # poorly. Retry those pages with Tesseract's single-block layout and keep
-    # the pass that yields more supported lab rows, using confidence as a tie
-    # breaker. Dense, clear reports still pay for only one OCR pass.
-    if mean_confidence < 65 or _recognized_row_count(result_text) < 2:
-        alternate = _read_pass(prepared, tesseract_language, "--oem 3 --psm 6")
-        if _pass_score(alternate) > _pass_score(primary):
-            result_text, mean_confidence = alternate
+    # Lab reports differ by lab and panel: some use a single-column table,
+    # others are a uniform text block, and urine/immunology slips may be sparse.
+    # Retry only uncertain/low-coverage pages with those layout profiles, then
+    # keep the pass with the most supported lab rows (confidence breaks ties).
+    # Dense, clear reports still pay for only one OCR pass.
+    primary_rows = _recognized_row_count(result_text)
+    if mean_confidence < 65 or primary_rows < 3:
+        candidates = [primary]
+        block = _read_pass(prepared, tesseract_language, "--oem 3 --psm 6")
+        candidates.append(block)
+        if max(_recognized_row_count(text) for text, _ in candidates) < 3:
+            sparse = _read_pass(prepared, tesseract_language, "--oem 3 --psm 11")
+            candidates.append(sparse)
+        result_text, mean_confidence = max(candidates, key=_pass_score)
 
     return OcrResult(
         # Keep each Tesseract line intact: the trend parser expects a marker,

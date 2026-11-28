@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/brand/brand.dart';
 import 'core/error_handling.dart';
@@ -17,26 +16,14 @@ void main() {
     runZonedGuarded<Future<void>>(() async {
       WidgetsFlutterBinding.ensureInitialized();
       installGlobalErrorHandlers();
+      try {
+        await initializeFirebaseAuth();
+      } on Object catch (error, stack) {
+        reportUnhandledAppError(error, stack);
+      }
       runApp(const ProviderScope(child: BootSplash(child: MedAIxApp())));
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(_initializeSupabase());
-      });
     }, reportUnhandledAppError),
   );
-}
-
-Future<void> _initializeSupabase() async {
-  if (kSupabaseAnonKey.isNotEmpty) {
-    try {
-      await Supabase.initialize(
-        url: kSupabaseUrl,
-        publishableKey: kSupabaseAnonKey,
-      );
-      supabaseAuthReady = true;
-    } on Object catch (error, stack) {
-      reportUnhandledAppError(error, stack);
-    }
-  }
 }
 
 class MedAIxApp extends ConsumerWidget {

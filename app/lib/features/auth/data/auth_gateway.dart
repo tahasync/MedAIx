@@ -1,25 +1,53 @@
-/// Supabase Auth session used by the Flutter client.
+/// Firebase Auth session used by the Flutter client.
 ///
-/// The app signs in against the hosted project. Report rows stay in the
-/// MedAIx API; this file only obtains an access token to send as a bearer.
+/// The client sends Firebase ID tokens to the MedAIx API. Structured app data
+/// remains in the API and Neon PostgreSQL.
 library;
 
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
-/// Hosted project. Override with `--dart-define=SUPABASE_URL=...`.
-const String kSupabaseUrl = String.fromEnvironment(
-  'SUPABASE_URL',
-  defaultValue: 'https://fmjcifnrwbazdlrhklta.supabase.co',
-);
+bool firebaseAuthReady = false;
+AuthSession? _cachedSession;
+Future<void>? _googleSignInInitialization;
 
-/// Publishable (anon) key. Empty until the app is launched with
-/// `--dart-define=SUPABASE_ANON_KEY=...`. Never put the secret key here.
-const String kSupabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+Future<AuthCredential> _nativeGoogleCredential() async {
+  _googleSignInInitialization ??= GoogleSignIn.instance.initialize();
+  await _googleSignInInitialization;
 
-/// Set from `main` after [Supabase.initialize] succeeds.
-bool supabaseAuthReady = false;
+  final GoogleSignInAccount account = await GoogleSignIn.instance
+      .authenticate();
+  final String? idToken = account.authentication.idToken;
+  if (idToken == null || idToken.isEmpty) {
+    throw StateError('Google sign-in did not return an ID token.');
+  }
+  return GoogleAuthProvider.credential(idToken: idToken);
+}
 
-/// A signed-in Supabase user, reduced to what the API client needs.
+/// Initializes Firebase before the router reads the persisted auth session.
+Future<void> initializeFirebaseAuth() async {
+  // Android's Google Services Gradle plugin loads this app's native Firebase
+  // options from the ignored google-services.json file. Keeping the generated
+  // client API key out of Dart source avoids duplicating it in Git history.
+  await Firebase.initializeApp();
+  firebaseAuthReady = true;
+  final User? user = await FirebaseAuth.instance.authStateChanges().first;
+  _cachedSession = await _sessionFrom(user);
+}
+
+Future<AuthSession?> _sessionFrom(
+  User? user, {
+  bool forceRefresh = false,
+}) async {
+  if (user == null || (user.email != null && !user.emailVerified)) return null;
+  final String? token = await user.getIdToken(forceRefresh);
+  if (token == null || token.isEmpty) return null;
+  return AuthSession(userId: user.uid, accessToken: token, email: user.email);
+}
+
+/// A signed-in Firebase user, reduced to what the API client needs.
 class AuthSession {
   const AuthSession({
     required this.userId,
@@ -32,17 +60,17 @@ class AuthSession {
   final String? email;
 }
 
-/// Outcome of a sign-in or sign-up attempt. [message] is already safe to show.
+/// Outcome of a sign-in or sign-up attempt. [message] is safe to show.
 class AuthResult {
-  const AuthResult({this.message, this.needsEmailConfirmation = false});
+  const AuthResult({this.message, this.needsEmailVerification = false});
 
   final String? message;
-  final bool needsEmailConfirmation;
+  final bool needsEmailVerification;
 
   bool get ok => message == null;
 }
 
-/// Sign-in operations. Widget tests supply a fake so they never call Supabase.
+/// Sign-in operations. Widget tests supply a fake so they never call Firebase.
 abstract class AuthGateway {
   bool get isConfigured;
 
@@ -50,41 +78,58 @@ abstract class AuthGateway {
 
   Stream<AuthSession?> get authStateChanges;
 
+  /// True when deleting the current Firebase account requires its password.
+  bool get deletionUsesPassword;
+
   Future<AuthResult> signIn({required String email, required String password});
 
   Future<AuthResult> signUp({required String email, required String password});
 
-  /// Confirms a new account with the 6-digit code from the sign-up email.
-  /// A session exists once this returns [AuthResult.ok].
-  Future<AuthResult> verifyEmailCode({
-    required String email,
-    required String code,
-  });
+  /// Refreshes Firebase's user record after the user follows the email link.
+  Future<AuthResult> checkEmailVerification();
 
-  /// Sends the sign-up code again.
-  Future<AuthResult> resendEmailCode({required String email});
+  /// Sends another Firebase email-verification link to the current user.
+  Future<AuthResult> resendEmailVerification({required String email});
 
   Future<AuthResult> signInWithGoogle();
+
+  /// Refreshes the current user's credentials before a sensitive deletion.
+  Future<AuthResult> reauthenticateForDeletion({String? password});
+
+  /// Deletes the signed-in Firebase identity after its API data was removed.
+  Future<AuthResult> deleteCurrentAccount();
 
   Future<void> signOut();
 }
 
-class SupabaseAuthGateway implements AuthGateway {
-  @override
-  bool get isConfigured => supabaseAuthReady;
+class FirebaseAuthGateway implements AuthGateway {
+  FirebaseAuth get _auth => FirebaseAuth.instance;
 
   @override
-  AuthSession? get currentSession {
-    if (!isConfigured) return null;
-    return _from(Supabase.instance.client.auth.currentSession);
-  }
+  bool get isConfigured => firebaseAuthReady;
+
+  @override
+  AuthSession? get currentSession => _cachedSession;
+
+  @override
+  bool get deletionUsesPassword =>
+      _auth.currentUser?.providerData.any(
+        (UserInfo provider) =>
+            provider.providerId == EmailAuthProvider.PROVIDER_ID,
+      ) ??
+      false;
 
   @override
   Stream<AuthSession?> get authStateChanges {
-    if (!isConfigured) return const Stream.empty();
-    return Supabase.instance.client.auth.onAuthStateChange.map(
-      (event) => _from(event.session),
-    );
+    if (!isConfigured) return const Stream<AuthSession?>.empty();
+    return _auth.userChanges().asyncMap((User? user) async {
+      try {
+        _cachedSession = await _sessionFrom(user);
+      } on FirebaseAuthException {
+        _cachedSession = null;
+      }
+      return _cachedSession;
+    });
   }
 
   @override
@@ -92,16 +137,28 @@ class SupabaseAuthGateway implements AuthGateway {
     required String email,
     required String password,
   }) async {
-    if (!isConfigured) return const AuthResult(message: _missingKeyMessage);
+    if (!isConfigured) return const AuthResult(message: _missingConfigMessage);
     try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: email,
+      final UserCredential credential = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
         password: password,
       );
+      final User? user = credential.user;
+      if (user == null) {
+        return const AuthResult(message: 'Could not sign in. Try again.');
+      }
+      if (!user.emailVerified) {
+        // Keep the Firebase user available so the verification screen can
+        // refresh their status or explicitly resend a link. _sessionFrom
+        // keeps unverified users out of the app/API session.
+        _cachedSession = null;
+        return const AuthResult(needsEmailVerification: true);
+      }
+      _cachedSession = await _sessionFrom(user);
       return const AuthResult();
-    } on AuthException catch (error) {
+    } on FirebaseAuthException catch (error) {
       return AuthResult(message: _messageFor(error));
-    } on Object catch (_) {
+    } on Object {
       return const AuthResult(
         message: 'Could not reach the sign-in service. Try again.',
       );
@@ -113,86 +170,112 @@ class SupabaseAuthGateway implements AuthGateway {
     required String email,
     required String password,
   }) async {
-    if (!isConfigured) return const AuthResult(message: _missingKeyMessage);
+    if (!isConfigured) return const AuthResult(message: _missingConfigMessage);
     try {
-      final response = await Supabase.instance.client.auth.signUp(
-        email: email,
-        password: password,
-      );
-      if (response.session == null) {
-        return const AuthResult(needsEmailConfirmation: true);
+      final UserCredential credential = await _auth
+          .createUserWithEmailAndPassword(
+            email: email.trim(),
+            password: password,
+          );
+      final User? user = credential.user;
+      if (user == null) {
+        return const AuthResult(message: 'Could not create the account.');
       }
-      return const AuthResult();
-    } on AuthException catch (error) {
+      await user.sendEmailVerification();
+      _cachedSession = null;
+      return const AuthResult(needsEmailVerification: true);
+    } on FirebaseAuthException catch (error) {
       return AuthResult(message: _messageFor(error, signingUp: true));
-    } on Object catch (_) {
+    } on Object {
       return const AuthResult(
-        message: 'Could not reach the sign-in service. Try again.',
+        message:
+            'Your account may have been created, but the verification email '
+            'could not be sent. Try signing in to request another link.',
       );
     }
   }
 
   @override
-  Future<AuthResult> verifyEmailCode({
-    required String email,
-    required String code,
-  }) async {
-    if (!isConfigured) return const AuthResult(message: _missingKeyMessage);
+  Future<AuthResult> checkEmailVerification() async {
+    if (!isConfigured) return const AuthResult(message: _missingConfigMessage);
     try {
-      final response = await Supabase.instance.client.auth.verifyOTP(
-        type: OtpType.signup,
-        email: email,
-        token: code,
-      );
-      if (response.session == null) {
+      final User? user = _auth.currentUser;
+      if (user == null) {
         return const AuthResult(
-          message: 'That code didn’t work. Check the email and try again.',
+          message: 'Sign in again after you verify your email.',
         );
       }
+      await user.reload();
+      final User? refreshed = _auth.currentUser;
+      if (refreshed == null || !refreshed.emailVerified) {
+        return const AuthResult(
+          message: 'Open the verification link in your email, then try again.',
+        );
+      }
+      await refreshed.getIdToken(true);
+      _cachedSession = await _sessionFrom(refreshed);
       return const AuthResult();
-    } on AuthException catch (error) {
-      return AuthResult(message: _codeMessageFor(error));
-    } on Object catch (_) {
+    } on FirebaseAuthException catch (error) {
+      return AuthResult(message: _messageFor(error));
+    } on Object {
       return const AuthResult(
-        message: 'Could not reach the sign-in service. Try again.',
+        message: 'Could not check email verification. Try again.',
       );
     }
   }
 
   @override
-  Future<AuthResult> resendEmailCode({required String email}) async {
-    if (!isConfigured) return const AuthResult(message: _missingKeyMessage);
+  Future<AuthResult> resendEmailVerification({required String email}) async {
+    if (!isConfigured) return const AuthResult(message: _missingConfigMessage);
     try {
-      await Supabase.instance.client.auth.resend(
-        type: OtpType.signup,
-        email: email,
-      );
-      return const AuthResult(needsEmailConfirmation: true);
-    } on AuthException catch (error) {
-      return AuthResult(message: _messageFor(error, signingUp: true));
-    } on Object catch (_) {
+      final User? user = _auth.currentUser;
+      if (user == null ||
+          user.email?.toLowerCase() != email.trim().toLowerCase()) {
+        return const AuthResult(
+          message: 'Create your account again to request a verification link.',
+        );
+      }
+      await user.sendEmailVerification();
+      return const AuthResult(needsEmailVerification: true);
+    } on FirebaseAuthException catch (error) {
+      return AuthResult(message: _messageFor(error));
+    } on Object {
       return const AuthResult(
-        message: 'Could not reach the sign-in service. Try again.',
+        message: 'Could not send the verification email. Try again.',
       );
     }
   }
 
   @override
   Future<AuthResult> signInWithGoogle() async {
-    if (!isConfigured) return const AuthResult(message: _missingKeyMessage);
+    if (!isConfigured) return const AuthResult(message: _missingConfigMessage);
     try {
-      final opened = await Supabase.instance.client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: kOAuthRedirectUrl,
-        authScreenLaunchMode: LaunchMode.externalApplication,
+      final GoogleAuthProvider provider = GoogleAuthProvider();
+      if (kIsWeb) {
+        await _auth.signInWithPopup(provider);
+      } else if (GoogleSignIn.instance.supportsAuthenticate()) {
+        await _auth.signInWithCredential(await _nativeGoogleCredential());
+      } else {
+        await _auth.signInWithProvider(provider);
+      }
+      _cachedSession = await _sessionFrom(
+        _auth.currentUser,
+        forceRefresh: true,
       );
-      if (!opened) {
-        return const AuthResult(message: 'Google sign-in was cancelled.');
+      if (_cachedSession == null) {
+        return const AuthResult(message: 'Google sign-in did not finish.');
       }
       return const AuthResult();
-    } on AuthException catch (error) {
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        return const AuthResult();
+      }
+      return const AuthResult(
+        message: 'Could not reach Google sign-in. Try again.',
+      );
+    } on FirebaseAuthException catch (error) {
       return AuthResult(message: _messageFor(error));
-    } on Object catch (_) {
+    } on Object {
       return const AuthResult(
         message: 'Could not reach Google sign-in. Try again.',
       );
@@ -200,75 +283,135 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<AuthResult> reauthenticateForDeletion({String? password}) async {
+    if (!isConfigured) return const AuthResult(message: _missingConfigMessage);
+    try {
+      final User? user = _auth.currentUser;
+      if (user == null) {
+        return const AuthResult(
+          message: 'Sign in again before deleting your account.',
+        );
+      }
+      final bool hasPassword = user.providerData.any(
+        (UserInfo provider) =>
+            provider.providerId == EmailAuthProvider.PROVIDER_ID,
+      );
+      if (hasPassword) {
+        if (password == null || password.isEmpty || user.email == null) {
+          return const AuthResult(message: 'Enter your password to continue.');
+        }
+        final AuthCredential credential = EmailAuthProvider.credential(
+          email: user.email!,
+          password: password,
+        );
+        await user.reauthenticateWithCredential(credential);
+      } else if (user.providerData.any(
+        (UserInfo provider) =>
+            provider.providerId == GoogleAuthProvider.PROVIDER_ID,
+      )) {
+        if (kIsWeb) {
+          await user.reauthenticateWithPopup(GoogleAuthProvider());
+        } else if (GoogleSignIn.instance.supportsAuthenticate()) {
+          await user.reauthenticateWithCredential(
+            await _nativeGoogleCredential(),
+          );
+        } else {
+          await user.reauthenticateWithProvider(GoogleAuthProvider());
+        }
+      } else {
+        return const AuthResult(
+          message:
+              'This sign-in method cannot be reauthenticated in the app. Sign in again, then retry.',
+        );
+      }
+      _cachedSession = await _sessionFrom(
+        _auth.currentUser,
+        forceRefresh: true,
+      );
+      return const AuthResult();
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        return const AuthResult(message: 'Sign-in was canceled.');
+      }
+      return const AuthResult(
+        message: 'Could not verify your sign-in. Try again.',
+      );
+    } on FirebaseAuthException catch (error) {
+      return AuthResult(message: _messageFor(error));
+    } on Object {
+      return const AuthResult(
+        message: 'Could not verify your sign-in. Try again.',
+      );
+    }
+  }
+
+  @override
+  Future<AuthResult> deleteCurrentAccount() async {
+    if (!isConfigured) return const AuthResult(message: _missingConfigMessage);
+    try {
+      final User? user = _auth.currentUser;
+      if (user == null) {
+        return const AuthResult(message: 'Your sign-in has ended.');
+      }
+      await user.delete();
+      _cachedSession = null;
+      return const AuthResult();
+    } on FirebaseAuthException catch (error) {
+      return AuthResult(message: _messageFor(error));
+    } on Object {
+      return const AuthResult(
+        message: 'Could not remove the Firebase sign-in. Try again.',
+      );
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     if (!isConfigured) return;
-    await Supabase.instance.client.auth.signOut();
+    await _auth.signOut();
+    if (_googleSignInInitialization != null &&
+        GoogleSignIn.instance.supportsAuthenticate()) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } on GoogleSignInException {
+        // Firebase is already signed out; a stale Google SDK session must not
+        // prevent the app from returning to its signed-out state.
+      }
+    }
+    _cachedSession = null;
   }
 
-  AuthSession? _from(Session? session) {
-    if (session == null || session.accessToken.isEmpty) return null;
-    return AuthSession(
-      userId: session.user.id,
-      accessToken: session.accessToken,
-      email: session.user.email,
-    );
-  }
-
-  String _codeMessageFor(AuthException error) {
-    final message = error.message.toLowerCase();
-    if (message.contains('expired')) {
-      return 'That code has expired. Send a new one and try again.';
+  String _messageFor(FirebaseAuthException error, {bool signingUp = false}) {
+    switch (error.code) {
+      case 'invalid-email':
+        return 'That email address was rejected. Check it and try again.';
+      case 'email-already-in-use':
+        return 'An account with that email already exists. Sign in instead.';
+      case 'weak-password':
+        return 'Use 10 or more characters with uppercase, lowercase, and a number.';
+      case 'invalid-credential':
+      case 'user-not-found':
+      case 'wrong-password':
+        return signingUp
+            ? 'Could not create the account. Check the email and try again.'
+            : 'That email or password is incorrect.';
+      case 'too-many-requests':
+        return 'Too many attempts. Wait a little, then try again.';
+      case 'requires-recent-login':
+        return 'Sign in again before deleting your account.';
+      case 'network-request-failed':
+        return 'Could not reach the sign-in service. Check your connection.';
+      case 'user-disabled':
+        return 'This account is disabled. Contact support for help.';
+      case 'account-exists-with-different-credential':
+        return 'This email uses another sign-in method. Try Google sign-in.';
+      default:
+        return signingUp
+            ? 'Could not create the account. Check the details and try again.'
+            : 'Could not sign in. Check your email and password, then try again.';
     }
-    if (message.contains('rate limit')) {
-      return 'Too many attempts. Wait a minute, then try again.';
-    }
-    if (message.contains('invalid') || message.contains('otp')) {
-      return 'That code didn’t work. Check the email and try again.';
-    }
-    return 'Could not confirm the code. Try again.';
-  }
-
-  String _messageFor(AuthException error, {bool signingUp = false}) {
-    final message = error.message.toLowerCase();
-    if (message.contains('cancel')) {
-      return 'Google sign-in was cancelled.';
-    }
-    if (message.contains('not enabled')) {
-      return 'Google sign-in is not turned on yet. Enable it in Supabase, then try again.';
-    }
-    if (message.contains('rate limit')) {
-      return 'Supabase stopped the confirmation email because too many were sent. '
-          'Wait about an hour, or turn off Confirm email in the Supabase dashboard and try again.';
-    }
-    if (message.contains('not confirmed')) {
-      return 'Confirm that email first, then sign in. Check the inbox for the message from Supabase.';
-    }
-    if (message.contains('invalid') && message.contains('email')) {
-      return 'That email address was rejected. Use the address you can open.';
-    }
-    if (message.contains('invalid login') ||
-        message.contains('invalid credentials')) {
-      return 'That email or password is incorrect.';
-    }
-    if (message.contains('already registered') ||
-        message.contains('already been registered')) {
-      return 'An account with that email already exists. Sign in instead.';
-    }
-    if (message.contains('password')) {
-      return signingUp
-          ? 'Use 8 or more characters with a letter and a number.'
-          : 'Use at least 6 characters for your password.';
-    }
-    if (signingUp) {
-      return 'Could not create the account. Check the email and password, then try again.';
-    }
-    return 'Could not sign in. Check your email and password, then try again.';
   }
 }
 
-/// Where Google sends the browser after sign-in. Must match the Android
-/// intent filter and the Supabase redirect allow-list.
-const String kOAuthRedirectUrl = 'com.tahasync.medaix://login-callback';
-
-const String _missingKeyMessage =
-    'Sign-in is not configured yet. Add the Supabase publishable key and restart the app.';
+const String _missingConfigMessage =
+    'Firebase sign-in is not configured yet. Run flutterfire configure for this app.';

@@ -3,9 +3,14 @@
 MedAIx turns a photographed lab report into plain-language explanations for
 patients. Two codebases live here:
 
-- `api/` — FastAPI + Tesseract OCR + rule-based simplification. Secrets live in
-  `api/.env` (never print, log or commit its values; the Flutter app receives
-  `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `API_BASE_URL` only via `--dart-define`).
+- `api/` — FastAPI + Tesseract OCR + SciSpaCy-backed medical-term simplification.
+  SciSpaCy's small biomedical model runs locally for tokenization, sentence
+  segmentation and entity recognition; glossary output remains deterministic.
+  reviewed glossary mappings supply the explanations without a downloaded
+  model or network call. Secrets live in
+  `api/.env` (never print, log or commit its values; the API uses
+  `FIREBASE_PROJECT_ID` and `DATABASE_URL`, and the Flutter app uses
+  `API_BASE_URL` only via `--dart-define`).
   OCR-to-marker/date/unit parsing lives in `trend_parsing.py`; trend range,
   status, alert and response assembly stays in `trends.py` behind compatibility
   imports.
@@ -56,7 +61,7 @@ safe move; no broad split is bundled into the component refactors above.
 | `api/main.py` | Application setup, middleware, schemas and endpoint handlers share startup/database dependencies; router extraction needs per-router API contract tests. |
 | `api/ocr.py` | OCR provider setup, document conversion and extraction fallback share provider-specific state and cleanup; split after an OCR adapter contract is established. |
 | `api/trends.py`, `api/trend_parsing.py` | Parsing and trend assembly now have separate modules; each remains slightly over 400 lines because its regex pipeline and clinical rule pipeline each preserve ordered private helpers and public compatibility imports. |
-| `api/simplify.py` | Rule ordering and phrase replacement form one ordered transformation pipeline; moving helpers risks changing replacement precedence. |
+| `api/simplify.py` | spaCy phrase matching, report-shape routing, and glossary replacement form one ordered transformation pipeline; moving helpers risks changing match precedence or the preservation of OCR source text. |
 | `api/tests/test_main.py`, `api/tests/test_trends.py` | Endpoint and clinical parsing regression matrices remain together with the fixture contracts they exercise. |
 | `app/lib/data/api/api_client.dart` | HTTP retry, auth header, transport mapping and request lifecycle are coordinated by one client; method extraction needs an explicit shared transport interface. |
 | `app/lib/data/api/api_repositories.dart` | Repository adapters map the API client’s related report and profile contracts; separate by domain alongside dedicated repository contract tests. |
@@ -72,11 +77,11 @@ safe move; no broad split is bundled into the component refactors above.
 | `app/lib/features/home/ui/home_screen.dart` | Home layout composes repository state and feature-gated cards in one screen. |
 
 - Screens read only from repository providers (`lib/data/repositories.dart`).
-  Never call `ApiClient` or Supabase from a widget.
+  Never call `ApiClient` or Firebase directly from a widget.
 - Reports and profile use the real backend behind `ReportsRepository` /
   `ProfileRepository`; `--dart-define=MEDAIX_FAKE_DATA=true` swaps in fakes.
   Medicines, wellness, share, doctor match and insights are in-memory fakes.
-- Auth is Supabase (email/password + Google) via `AuthGateway`; the router
+- Auth is Firebase (email/password + Google) via `AuthGateway`; the router
   redirects to `/sign-in` without a session. `AppShell` shows onboarding until
   the profile is complete or the user skipped.
 - **Sprint gating.** Delivery follows `docs/roadmap.md` one epic per sprint.
@@ -179,5 +184,5 @@ the mockup disagree, the mockup wins.
 
 Discuss before adding anything not already in `app/pubspec.yaml`. Current UI
 stack: flutter_riverpod, go_router, lucide_icons_flutter, shared_preferences,
-fl_chart, connectivity_plus, supabase_flutter, http, file_picker,
+fl_chart, connectivity_plus, firebase_core, firebase_auth, http, file_picker,
 image_picker, package_info_plus, url_launcher.

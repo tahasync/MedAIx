@@ -42,7 +42,7 @@ class ApiClient {
   final String baseUrl;
   final http.Client _client;
 
-  /// Current Supabase access token, read at request time so a refresh is picked up.
+  /// Current Firebase ID token, read at request time so a refresh is picked up.
   final String? Function()? accessToken;
 
   /// Reports logical request outcomes so the shell can show shared status.
@@ -564,6 +564,42 @@ class ApiClient {
       throw _transportError('Could not reach the MedAIx service.', error);
     } on HttpException catch (error) {
       throw _transportError('The connection to MedAIx was interrupted.', error);
+    }
+  }
+
+  /// Deletes the signed-in user's API data and account row. The caller must
+  /// reauthenticate with Firebase first, then delete the Firebase identity.
+  Future<void> deleteAccount({
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    try {
+      final response = await _client
+          .delete(Uri.parse('$baseUrl/account'), headers: _authorized({}))
+          .timeout(timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        _requestSucceeded();
+        return;
+      }
+      throw ApiException(
+        _detailFrom(
+          response,
+          fallback: 'Could not delete your account. Please try again.',
+        ),
+        statusCode: response.statusCode,
+      );
+    } on ApiException catch (error) {
+      _requestFailed(error);
+      rethrow;
+    } on TimeoutException {
+      throw _transportError(
+        'Deleting your account took too long. Please try again.',
+      );
+    } on SocketException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
+    } on http.ClientException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
+    } on HttpException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
     }
   }
 

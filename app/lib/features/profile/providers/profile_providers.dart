@@ -49,10 +49,7 @@ class ProfileEditor extends Notifier<AsyncValue<void>> {
     state = const AsyncLoading();
     try {
       await ref.read(profileRepositoryProvider).delete();
-      await ref.read(reportsRepositoryProvider).clearHealthData();
-      await ref.read(wellnessRepositoryProvider).clearLocal();
-      ref.invalidate(profileProvider);
-      _invalidateHealthViews(clearReportViews: true);
+      await clearLocalHealthData();
       state = const AsyncData(null);
       ref.read(appHapticsProvider).success();
       return true;
@@ -61,6 +58,15 @@ class ProfileEditor extends Notifier<AsyncValue<void>> {
       ref.read(appHapticsProvider).error();
       return false;
     }
+  }
+
+  /// Removes client-side report and wellness caches after the server has
+  /// deleted health data, whether the sign-in account is retained or removed.
+  Future<void> clearLocalHealthData() async {
+    await ref.read(reportsRepositoryProvider).clearHealthData();
+    await ref.read(wellnessRepositoryProvider).clearLocal();
+    ref.invalidate(profileProvider);
+    _invalidateHealthViews(clearReportViews: true);
   }
 
   /// Profile answers affect condition-aware trends and wellness goals. Clear

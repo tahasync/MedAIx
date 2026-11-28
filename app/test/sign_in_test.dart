@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tahasync_medaix/core/brand/brand.dart';
 import 'package:tahasync_medaix/core/widgets/widgets.dart';
 import 'package:tahasync_medaix/data/fake/fake_repositories.dart';
@@ -27,6 +27,28 @@ class _RejectingGateway extends FakeAuthGateway {
   }) async {
     signInCalls++;
     return const AuthResult(message: 'That email or password is incorrect.');
+  }
+}
+
+class _UnverifiedGateway extends FakeAuthGateway {
+  _UnverifiedGateway() : super(session: null);
+
+  int signInCalls = 0;
+  String? resentEmail;
+
+  @override
+  Future<AuthResult> signIn({
+    required String email,
+    required String password,
+  }) async {
+    signInCalls++;
+    return const AuthResult(needsEmailVerification: true);
+  }
+
+  @override
+  Future<AuthResult> resendEmailVerification({required String email}) async {
+    resentEmail = email;
+    return const AuthResult(needsEmailVerification: true);
   }
 }
 
@@ -78,7 +100,7 @@ Future<void> _fillScreenOne(WidgetTester tester) async {
   );
   await tester.enterText(
     find.byKey(const Key('signup-password')),
-    'strong-pass1',
+    'Strong-pass1',
   );
   _container(
     tester,
@@ -179,6 +201,45 @@ void main() {
     expect(find.byType(SignInScreen), findsOneWidget);
   });
 
+  testWidgets('unverified sign-in offers an explicit fresh link resend', (
+    tester,
+  ) async {
+    await usePhone(tester);
+    final _UnverifiedGateway gateway = _UnverifiedGateway();
+    await tester.pumpWidget(
+      testApp(
+        overrides: [
+          ...fakeOverrides(session: null),
+          authGatewayProvider.overrideWithValue(gateway),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'test@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'secret123',
+    );
+    await _tap(tester, _signInButton());
+
+    expect(gateway.signInCalls, 1);
+    expect(find.text('Resend verification link'), findsOneWidget);
+    expect(
+      find.textContaining('account’s email is not verified'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.text('Resend verification link'));
+    expect(gateway.resentEmail, 'test@example.com');
+    expect(
+      find.textContaining('A fresh verification link was sent.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('short password is rejected before calling the gateway', (
     tester,
   ) async {
@@ -264,7 +325,7 @@ void main() {
       expect(_enabled(tester, _createButton()), isFalse);
     });
 
-    testWidgets('name must be 2–60 characters; password rules show as checks', (
+    testWidgets('name and Firebase password rules show as checks', (
       tester,
     ) async {
       await usePhone(tester);
@@ -280,24 +341,28 @@ void main() {
       );
 
       expect(
-        find.bySemanticsLabel('8 or more characters: not yet'),
+        find.bySemanticsLabel('10 or more characters: not yet'),
         findsOneWidget,
       );
       await tester.enterText(
         find.byKey(const Key('signup-password')),
-        'abcdefgh',
+        'Abcdefgh12',
       );
       await tester.pumpAndSettle();
       expect(
-        find.bySemanticsLabel('8 or more characters: done'),
+        find.bySemanticsLabel('10 or more characters: done'),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('At least one letter: done'),
+        find.bySemanticsLabel('At least one uppercase letter: done'),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('At least one number: not yet'),
+        find.bySemanticsLabel('At least one lowercase letter: done'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('At least one number: done'),
         findsOneWidget,
       );
 
@@ -358,82 +423,72 @@ void main() {
       expect(find.text('14 May 1990'), findsOneWidget);
     });
 
-    testWidgets(
-      'sign-up goes through the code step, then onboarding saves Screen 1',
-      (tester) async {
-        await usePhone(tester);
-        final FakeAuthGateway gateway = FakeAuthGateway(session: null);
-        final FakeProfileRepository profiles = FakeProfileRepository(
-          latency: Duration.zero,
-          seed: kFreshProfile,
-        );
-        await tester.pumpWidget(
-          testApp(
-            overrides: fakeOverrides(
-              session: null,
-              gateway: gateway,
-              profileRepository: profiles,
-            ),
+    testWidgets('sign-up verifies email, then onboarding saves Screen 1', (
+      tester,
+    ) async {
+      await usePhone(tester);
+      final FakeAuthGateway gateway = FakeAuthGateway(session: null);
+      final FakeProfileRepository profiles = FakeProfileRepository(
+        latency: Duration.zero,
+        seed: kFreshProfile,
+      );
+      await tester.pumpWidget(
+        testApp(
+          overrides: fakeOverrides(
+            session: null,
+            gateway: gateway,
+            profileRepository: profiles,
           ),
-        );
-        await tester.pumpAndSettle();
-        await _openCreateAccount(tester);
-        await _fillScreenOne(tester);
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openCreateAccount(tester);
+      await _fillScreenOne(tester);
 
-        await _tap(tester, _createButton());
-        expect(gateway.signUpCalls, 1);
-        expect(gateway.lastSignUpEmail, 'ada@example.com');
-        expect(find.text('Confirm your email'), findsOneWidget);
-        expect(find.text('We sent a code to ada@example.com'), findsOneWidget);
-        // Nothing saved yet: there is no session.
-        expect(profiles.savedBodies, isEmpty);
+      await _tap(tester, _createButton());
+      expect(gateway.signUpCalls, 1);
+      expect(gateway.lastSignUpEmail, 'ada@example.com');
+      expect(find.text('Verify your email'), findsOneWidget);
+      expect(
+        find.text('We sent a verification link to ada@example.com'),
+        findsOneWidget,
+      );
+      // Nothing saved yet: there is no session.
+      expect(profiles.savedBodies, isEmpty);
 
-        // Wrong code: safe error, details kept.
-        await tester.enterText(find.byKey(const Key('signup-code')), '000000');
-        await _tap(tester, find.widgetWithText(FilledButton, 'Confirm code'));
-        expect(gateway.verifyCalls, 1);
-        expect(
-          find.text(
-            'That code didn’t work. Check the email and try again. Your '
-            'details are still here.',
-          ),
-          findsOneWidget,
-        );
+      await _tap(tester, find.text('Send another link'));
+      expect(gateway.resendCalls, 1);
+      expect(
+        find.text('We sent a new verification link to ada@example.com.'),
+        findsOneWidget,
+      );
 
-        await _tap(tester, find.text('Send a new code'));
-        expect(gateway.resendCalls, 1);
-        expect(
-          find.text('We sent a new code to ada@example.com.'),
-          findsOneWidget,
-        );
+      await _tap(tester, find.text('I verified my email'));
+      expect(gateway.verifyCalls, 1);
 
-        await tester.enterText(find.byKey(const Key('signup-code')), '123456');
-        await _tap(tester, find.widgetWithText(FilledButton, 'Confirm code'));
+      // Session exists → shell gate → onboarding at Screen 2.
+      expect(find.byType(SignInScreen), findsNothing);
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.text('Your health basics'), findsOneWidget);
+      expect(find.textContaining('Step 2 of 3'), findsOneWidget);
 
-        // Session exists → shell gate → onboarding at Screen 2.
-        expect(find.byType(SignInScreen), findsNothing);
-        expect(find.byType(OnboardingScreen), findsOneWidget);
-        expect(find.text('Your health basics'), findsOneWidget);
-        expect(find.textContaining('Step 2 of 3'), findsOneWidget);
-
-        // Screen 1 reached /profile as a partial update.
-        expect(profiles.savedBodies, hasLength(1));
-        expect(profiles.savedBodies.single, <String, dynamic>{
-          'name': 'Ada Lovelace',
-          'date_of_birth': '1990-05-14',
-          'sex_at_birth': 'female',
-          'consent': <String, dynamic>{'terms': true, 'health_data': true},
-        });
-        expect(profiles.current.onboardingComplete, isTrue);
-        expect(profiles.current.consent?.version, kConsentVersion);
-        // The answers are no longer held by the sign-up provider.
-        final ProviderContainer container = ProviderScope.containerOf(
-          tester.element(find.byType(OnboardingScreen)),
-        );
-        expect(container.read(signUpProvider).name, isEmpty);
-        expect(container.read(signUpHandoffProvider), isNull);
-      },
-    );
+      // Screen 1 reached /profile as a partial update.
+      expect(profiles.savedBodies, hasLength(1));
+      expect(profiles.savedBodies.single, <String, dynamic>{
+        'name': 'Ada Lovelace',
+        'date_of_birth': '1990-05-14',
+        'sex_at_birth': 'female',
+        'consent': <String, dynamic>{'terms': true, 'health_data': true},
+      });
+      expect(profiles.current.onboardingComplete, isTrue);
+      expect(profiles.current.consent?.version, kConsentVersion);
+      // The answers are no longer held by the sign-up provider.
+      final ProviderContainer container = ProviderScope.containerOf(
+        tester.element(find.byType(OnboardingScreen)),
+      );
+      expect(container.read(signUpProvider).name, isEmpty);
+      expect(container.read(signUpHandoffProvider), isNull);
+    });
 
     testWidgets('a project without email confirmation signs straight in', (
       tester,

@@ -54,6 +54,17 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | flutter doctor --android-licenses
 
+      - name: Prepare Firebase Android config
+        env:
+          FIREBASE_ANDROID_CONFIG_JSON: ${{ secrets.FIREBASE_ANDROID_CONFIG_JSON }}
+        run: |
+          if [ -z "$FIREBASE_ANDROID_CONFIG_JSON" ]; then
+            echo "::error::FIREBASE_ANDROID_CONFIG_JSON secret is not set."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_ANDROID_CONFIG_JSON" > android/app/google-services.json
+          python -m json.tool android/app/google-services.json > /dev/null
+
       - name: Build debug APK
         run: flutter build apk --debug --dart-define=MEDAIX_SPRINT=${{ inputs.sprint || 5 }}
 
@@ -69,3 +80,7 @@ jobs:
           name: app-debug-sprint${{ inputs.sprint || 5 }}.apk
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
+
+      - name: Clean up Firebase config
+        if: always()
+        run: rm -f android/app/google-services.json

@@ -1,0 +1,24 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "buildConfigurations": {
+          "android\\app": {
+            "projectId": "tahasyncmedaix",
+            "appId": "1:767420077629:android:61ac0215c12f99b7327c54",
+            "fileOutput": "android/app/google-services.json"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "public": "firebase_email_action",
+    "cleanUrls": true
+  }
+}

@@ -4,11 +4,13 @@ Runs against an isolated SQLite file so a local `medaix.db` is never touched.
 """
 
 import io
-from datetime import date, datetime
+import time
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from fastapi import Depends, HTTPException
+from starlette.requests import Request
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 from starlette.datastructures import UploadFile as StarletteUploadFile
@@ -19,11 +21,11 @@ import database  # noqa: E402
 import ocr as ocr_module  # noqa: E402
 import main as main_module  # noqa: E402
 import simplify as simplify_module  # noqa: E402
-from auth import get_current_user  # noqa: E402
+from auth import get_current_user, require_recent_authentication  # noqa: E402
 from database import SessionLocal, get_db  # noqa: E402
 from main import app  # noqa: E402
-from models import Report, User, utc_now  # noqa: E402
-from profile import CONSENT_VERSION  # noqa: E402
+from models import Medicine, QRSession, Report, User, WellnessLog, utc_now  # noqa: E402
+from profiles import CONSENT_VERSION  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -56,6 +58,99 @@ def test_health_returns_ok(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "database": "sqlite"}
+
+
+def test_security_headers_are_added_to_api_responses(client: TestClient) -> None:
+    response = client.get("/health", headers={"x-forwarded-proto": "https"})
+
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["content-security-policy"] == (
+        "default-src 'none'; frame-ancestors 'none'"
+    )
+    assert response.headers["permissions-policy"] == (
+        "camera=(), microphone=(), geolocation=()"
+    )
+    assert response.headers["strict-transport-security"].startswith("max-age=31536000")
+
+
+def test_security_headers_do_not_enable_hsts_over_http(client: TestClient) -> None:
+    response = client.get("/health")
+
+    assert "strict-transport-security" not in response.headers
+
+
+def test_simplification_endpoint_rate_limit_returns_retry_after(
+    client: TestClient,
+) -> None:
+    for _ in range(30):
+        response = client.post("/simplify-report", json={"report_id": 999999})
+        assert response.status_code == 404
+
+    limited = client.post("/simplify-report", json={"report_id": 999999})
+
+    assert limited.status_code == 429
+    assert int(limited.headers["retry-after"]) > 0
+
+
+def test_repeated_invalid_bearer_tokens_are_limited_by_ip(
+    client: TestClient,
+) -> None:
+    def reject_token() -> None:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    app.dependency_overrides[get_current_user] = reject_token
+    for _ in range(20):
+        response = client.get("/profile", headers={"Authorization": "Bearer invalid"})
+        assert response.status_code == 401
+
+    limited = client.get("/profile", headers={"Authorization": "Bearer invalid"})
+
+    assert limited.status_code == 429
+    assert int(limited.headers["retry-after"]) > 0
+
+
+def test_profile_rejects_unrecognized_or_privileged_fields_without_echo(
+    client: TestClient,
+) -> None:
+    response = client.put(
+        "/profile",
+        json={"name": "Test User", "role": "admin", "password": "do-not-echo"},
+    )
+
+    assert response.status_code == 422
+    assert "do-not-echo" not in response.text
+    assert "role" not in response.text
+
+
+def test_validation_errors_do_not_echo_submitted_values(client: TestClient) -> None:
+    marker = "private-patient-value-123"
+    response = client.post(
+        "/experimental/anemia-screening",
+        json={
+            "hemoglobin": 12,
+            "mch": 27,
+            "mchc": 32,
+            "mcv": 85,
+            "private_note": marker,
+        },
+    )
+
+    assert response.status_code == 422
+    assert marker not in response.text
+
+
+def test_production_health_does_not_disclose_database_backend(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ENV", "production")
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
 
 
 def test_production_requires_postgres() -> None:
@@ -252,6 +347,20 @@ def test_upload_rejects_pdfs_over_the_page_limit(client: TestClient) -> None:
     assert "20 pages" in response.json()["detail"]
 
 
+def test_report_pages_do_not_reopen_a_text_pdf_as_an_image() -> None:
+    document = main_module.fitz.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "Complete blood count Hemoglobin 13.8 g/dL")
+    payload = document.tobytes()
+    document.close()
+
+    pages = list(main_module._report_pages(payload))
+
+    assert len(pages) == 1
+    assert pages[0][0] is None
+    assert "Hemoglobin 13.8 g/dL" in pages[0][1]
+
+
 @pytest.mark.parametrize("language", ["english", "urdu", "roman_urdu"])
 def test_upload_report_passes_selected_language(
     client: TestClient,
@@ -380,6 +489,30 @@ def test_upload_report_rejects_unknown_language(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+def test_upload_rejects_non_allowlisted_image_formats() -> None:
+    from main import _report_pages
+
+    image_bytes = io.BytesIO()
+    Image.new("RGB", (16, 16), color="white").save(image_bytes, format="GIF")
+
+    with pytest.raises(HTTPException) as error:
+        list(_report_pages(image_bytes.getvalue()))
+
+    assert error.value.status_code == 415
+
+
+def test_upload_rejects_oversized_image_dimensions() -> None:
+    from main import MAX_IMAGE_PIXELS, _check_safe_image
+    from types import SimpleNamespace
+
+    image = SimpleNamespace(
+        format="JPEG", width=MAX_IMAGE_PIXELS + 1, height=1, n_frames=1
+    )
+    with pytest.raises(HTTPException) as error:
+        _check_safe_image(image)  # type: ignore[arg-type]
+    assert error.value.status_code == 413
+
+
 def test_urdu_upload_explains_when_language_data_is_missing(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -426,6 +559,33 @@ def test_tesseract_pass_has_a_timeout_and_maps_timeout_errors(
     monkeypatch.setattr(ocr_module.pytesseract, "image_to_data", timeout)
     with pytest.raises(ocr_module.OcrTimeoutError):
         ocr_module._read_pass(Image.new("RGB", (1, 1)), "eng", "--psm 4")
+
+
+def test_sparse_report_tries_sparse_text_layout_when_table_layouts_are_low_coverage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ocr_module, "_ensure_binary", lambda: None)
+    monkeypatch.setattr(ocr_module, "preprocess", lambda image: (image, 0.0))
+    monkeypatch.setattr(ocr_module, "_installed_languages", lambda: frozenset({"eng"}))
+    passes = {
+        "--oem 3 --psm 4": ("Platelet Count 315 10^9/L 150-450", 88.0),
+        "--oem 3 --psm 6": ("Haemoglobin 13.4 g/dL", 91.0),
+        "--oem 3 --psm 11": (
+            "Platelet Count 315 10^9/L 150-450\nWBC 5.5 10^9/L",
+            79.0,
+        ),
+    }
+    calls: list[str] = []
+
+    def fake_read(image, language: str, config: str):
+        calls.append(config)
+        return passes[config]
+
+    monkeypatch.setattr(ocr_module, "_read_pass", fake_read)
+    result = ocr_module.extract_text(Image.new("RGB", (100, 100)))
+
+    assert calls == list(passes)
+    assert result.text == passes["--oem 3 --psm 11"][0]
 
 
 def test_upload_reads_only_one_byte_past_the_file_limit(
@@ -867,7 +1027,11 @@ def test_simplify_report_refreshes_an_old_stored_rewrite() -> None:
         )
         session.add(report)
         session.commit()
+        request = Request(
+            {"type": "http", "method": "POST", "path": "/simplify-report", "headers": [], "client": ("127.0.0.1", 12345), "scheme": "http", "server": ("testserver", 80), "query_string": b""}
+        )
         result = main_module.simplify_report(
+            request,
             user,
             session,
             main_module.SimplifyReportInput(report_id=report.id),
@@ -939,20 +1103,27 @@ def test_list_reports_returns_newest_first(client: TestClient) -> None:
     second = _lab_report_image(
         ["COMPLETE BLOOD COUNT", "Haemoglobin 13.9 g/dL 12.0 - 16.0"]
     )
-    client.post("/upload-report", files={"file": ("a.png", first, "image/png")})
-    client.post("/upload-report", files={"file": ("b.png", second, "image/png")})
+    first_uploaded = client.post(
+        "/upload-report", files={"file": ("a.png", first, "image/png")}
+    ).json()
+    second_uploaded = client.post(
+        "/upload-report", files={"file": ("b.png", second, "image/png")}
+    ).json()
 
     response = client.get("/reports")
 
     assert response.status_code == 200
     reports = response.json()
-    # The two reports we just uploaded must appear newest-first (b.png before a.png)
-    # regardless of any leftover rows from earlier tests in this session.
-    paths = [report["image_path"] for report in reports]
-    b_index = paths.index("b.png")
-    a_index = paths.index("a.png")
-    assert b_index < a_index, f"b.png ({b_index}) must precede a.png ({a_index})"
-    assert all(not report["has_simplified"] for report in reports if report["image_path"] in ("a.png", "b.png"))
+    # The two uploaded reports must be newest-first; the client filenames are
+    # deliberately not retained in the database or returned by the API.
+    ids = [report["id"] for report in reports]
+    second_index = ids.index(second_uploaded["id"])
+    first_index = ids.index(first_uploaded["id"])
+    assert second_index < first_index
+    assert reports[second_index]["image_path"] is None
+    assert reports[first_index]["image_path"] is None
+    assert not reports[second_index]["has_simplified"]
+    assert not reports[first_index]["has_simplified"]
 
 
 def test_upload_report_requires_sign_in(client: TestClient) -> None:
@@ -1011,6 +1182,78 @@ def test_reports_are_private_to_the_signed_in_user(client: TestClient) -> None:
 
     denied = client.post("/simplify-report", json={"report_id": secret_id})
     assert denied.status_code == 404
+
+
+def test_delete_account_removes_only_the_signed_in_users_rows(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The account-delete route removes API data, and preserves other users."""
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        require_recent_authentication,
+        lambda: {"auth_time": time.time()},
+    )
+    session = SessionLocal()
+    try:
+        owner = session.query(User).filter(User.supabase_uid == "test-user").one_or_none()
+        if owner is None:
+            owner = User(supabase_uid="test-user", name="Account to delete")
+            session.add(owner)
+            session.commit()
+            session.refresh(owner)
+        owner_id = owner.id
+
+        other = session.query(User).filter(User.supabase_uid == "other-user").one_or_none()
+        if other is None:
+            other = User(supabase_uid="other-user", name="Keep this account")
+            session.add(other)
+            session.commit()
+            session.refresh(other)
+        else:
+            other.name = "Keep this account"
+        other_id = other.id
+
+        session.add_all(
+            [
+                Report(user_id=owner_id, original_text="owned report"),
+                Medicine(user_id=owner_id, name="Owned medicine"),
+                WellnessLog(user_id=owner_id, log_type="water", value=250),
+                QRSession(
+                    user_id=owner_id,
+                    token="owned-qr-session",
+                    expires_at=utc_now() + timedelta(days=1),
+                ),
+                Report(user_id=other_id, original_text="other report"),
+            ]
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    response = client.delete("/account")
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted": True}
+    check = SessionLocal()
+    try:
+        assert check.query(User).filter(User.id == owner_id).count() == 0
+        assert check.query(Report).filter(Report.user_id == owner_id).count() == 0
+        assert check.query(Medicine).filter(Medicine.user_id == owner_id).count() == 0
+        assert check.query(WellnessLog).filter(WellnessLog.user_id == owner_id).count() == 0
+        assert check.query(QRSession).filter(QRSession.user_id == owner_id).count() == 0
+        assert check.query(User).filter(User.id == other_id).one().name == "Keep this account"
+        assert (
+            check.query(Report)
+            .filter(
+                Report.user_id == other_id,
+                Report.original_text == "other report",
+            )
+            .count()
+            == 1
+        )
+    finally:
+        check.close()
 
 
 def _dob(years_ago: int) -> str:
@@ -1247,6 +1490,17 @@ def test_profile_validation_messages(client: TestClient, payload: dict, message:
     assert response.json()["detail"] == message
 
 
+def test_profile_rejects_non_finite_measurements(client: TestClient) -> None:
+    response = client.put(
+        "/profile",
+        content='{"weight_kg": NaN}',
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Enter a weight in kilograms, from 2 to 400."
+
+
 def test_profile_consent_is_stamped_with_version_and_time(client: TestClient) -> None:
     before = utc_now().replace(microsecond=0)
 
@@ -1354,6 +1608,8 @@ def test_add_missing_user_columns_upgrades_a_legacy_table(tmp_path) -> None:
     added = database.add_missing_user_columns(bind=legacy)
 
     assert set(added) == {
+        "auth_uid",
+        "firebase_uid",
         "email",
         "date_of_birth",
         "sex_at_birth",
@@ -1561,13 +1817,14 @@ def test_risk_trends_requires_sign_in(client: TestClient) -> None:
 
 
 def test_list_reports_uses_panel_title_not_letterhead(client: TestClient) -> None:
-    client.post(
+    uploaded = client.post(
         "/upload-report",
         files={"file": ("cbc.png", _lab_report_image(), "image/png")},
-    )
+    ).json()
 
-    row = next(r for r in client.get("/reports").json() if r["image_path"] == "cbc.png")
+    row = next(r for r in client.get("/reports").json() if r["id"] == uploaded["id"])
 
+    assert row["image_path"] is None
     assert row["title"] == "Complete blood count"
     assert row["derived_title"] == "Complete blood count"
     assert row["report_date"]
@@ -1639,7 +1896,11 @@ def test_sign_in_copies_email_from_the_token(client: TestClient, monkeypatch: py
     monkeypatch.setattr(
         auth_module,
         "verify_access_token",
-        lambda _token: {"sub": "jwt-user", "email": "Ada@Example.com"},
+        lambda _token: {
+            "sub": "jwt-user",
+            "email": "Ada@Example.com",
+            "email_verified": True,
+        },
     )
 
     body = client.get("/profile", headers={"Authorization": "Bearer fake"}).json()

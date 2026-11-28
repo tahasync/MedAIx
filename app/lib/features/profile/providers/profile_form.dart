@@ -131,7 +131,7 @@ abstract final class ProfileValidation {
   static const double maxHeightCm = 250;
   static const double minWeightKg = 2;
   static const double maxWeightKg = 400;
-  static const int minPasswordLength = 8;
+  static const int minPasswordLength = 10;
 
   static final RegExp _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -155,17 +155,18 @@ abstract final class ProfileValidation {
   }
 
   static bool passwordLongEnough(String raw) => raw.length >= minPasswordLength;
-  static bool passwordHasLetter(String raw) =>
-      RegExp(r'[A-Za-z]').hasMatch(raw);
+  static bool passwordHasUppercase(String raw) => RegExp(r'[A-Z]').hasMatch(raw);
+  static bool passwordHasLowercase(String raw) => RegExp(r'[a-z]').hasMatch(raw);
   static bool passwordHasNumber(String raw) => RegExp(r'[0-9]').hasMatch(raw);
 
-  /// 1.3 — 8+ characters with a letter and a number.
+  /// Firebase's enforced policy: 10+ characters, upper/lowercase and a number.
   static String? password(String? raw) {
     final String value = raw ?? '';
     if (!passwordLongEnough(value) ||
-        !passwordHasLetter(value) ||
+        !passwordHasUppercase(value) ||
+        !passwordHasLowercase(value) ||
         !passwordHasNumber(value)) {
-      return 'Use 8 or more characters with a letter and a number.';
+      return 'Use 10 or more characters with uppercase, lowercase, and a number.';
     }
     return null;
   }

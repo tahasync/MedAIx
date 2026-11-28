@@ -6,10 +6,12 @@ on:
       - '**'
     paths:
       - 'api/**'
+      - 'render.yaml'
       - '.github/workflows/api-deploy.yml'
   pull_request:
     paths:
       - 'api/**'
+      - 'render.yaml'
       - '.github/workflows/api-deploy.yml'
   # Manual trigger for the case the path filter cannot cover: a commit that
   # touches nothing under api/ (a .gitignore or docs edit) produces no run at

@@ -1,7 +1,23 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title MedAIx Pixel 4 Emulator
+title MedAIx Android Emulator
+
+REM Keep ADB logs outside the repository in a dedicated system temp folder.
+if not defined TEMP set "TEMP=%LOCALAPPDATA%\Temp"
+set "ADB_TEMP=%TEMP%\MedAIx-adb"
+if not exist "%ADB_TEMP%" mkdir "%ADB_TEMP%" >nul 2>&1
+if not exist "%ADB_TEMP%" (
+  echo Could not create the ADB temp directory:
+  echo %ADB_TEMP%
+  echo.
+  pause
+  exit /b 1
+)
+set "TEMP=%ADB_TEMP%"
+set "TMP=%ADB_TEMP%"
+REM Use a dedicated local ADB server port to avoid collisions with other tools.
+set "ANDROID_ADB_SERVER_PORT=5038"
 
 if not defined ANDROID_SDK_ROOT if exist "%USERPROFILE%\AppData\Local\Android\Sdk\emulator\emulator.exe" set "ANDROID_SDK_ROOT=%USERPROFILE%\AppData\Local\Android\Sdk"
 if not defined ANDROID_SDK_ROOT set "ANDROID_SDK_ROOT=%LOCALAPPDATA%\Android\Sdk"
@@ -9,12 +25,44 @@ if not defined ANDROID_HOME set "ANDROID_HOME=%ANDROID_SDK_ROOT%"
 
 set "EMULATOR=%ANDROID_SDK_ROOT%\emulator\emulator.exe"
 set "ADB=%ANDROID_SDK_ROOT%\platform-tools\adb.exe"
+set "AVD_NAME=%MEDAIX_AVD_NAME%"
+set "QEMU_DIR=%ANDROID_SDK_ROOT%\emulator\qemu\windows-x86_64"
+set "PATH=%QEMU_DIR%;%ANDROID_SDK_ROOT%\emulator;%ANDROID_SDK_ROOT%\emulator\lib64;%ANDROID_SDK_ROOT%\emulator\lib64\qt\lib;%PATH%"
 if not exist "%EMULATOR%" (
   echo Android emulator not found:
   echo %EMULATOR%
   echo.
   pause
   exit /b 1
+)
+if not exist "%ANDROID_SDK_ROOT%\emulator\libglib2_windows_msvc-x86_64.dll" (
+  echo Android emulator runtime DLL is missing:
+  echo %ANDROID_SDK_ROOT%\emulator\libglib2_windows_msvc-x86_64.dll
+  echo Repair the Android Emulator package in Android Studio SDK Manager.
+  echo.
+  pause
+  exit /b 1
+)
+REM QEMU resolves this imported DLL beside its executable on some Windows
+REM installs, even when the SDK's lib64 folder is on PATH.
+if not exist "%QEMU_DIR%\qemu-system-x86_64.exe" (
+  echo Android Emulator QEMU executable is missing:
+  echo %QEMU_DIR%\qemu-system-x86_64.exe
+  echo Repair the Android Emulator package in Android Studio SDK Manager.
+  echo.
+  pause
+  exit /b 1
+)
+if not exist "%QEMU_DIR%\libglib2_windows_msvc-x86_64.dll" (
+  copy /Y "%ANDROID_SDK_ROOT%\emulator\lib64\libglib2_windows_msvc-x86_64.dll" "%QEMU_DIR%" >nul
+  if errorlevel 1 (
+    echo Could not stage the QEMU runtime DLL in:
+    echo %QEMU_DIR%
+    echo Grant write access to the Android Emulator SDK folder or repair the package.
+    echo.
+    pause
+    exit /b 1
+  )
 )
 if not exist "%ADB%" (
   echo Android Debug Bridge not found:
@@ -24,11 +72,25 @@ if not exist "%ADB%" (
   exit /b 1
 )
 
-"%EMULATOR%" -list-avds | findstr /x /c:"Pixel_4" >nul
+if not defined AVD_NAME (
+  "%EMULATOR%" -list-avds | findstr /x /c:"Pixel_4" >nul
+  if not errorlevel 1 set "AVD_NAME=Pixel_4"
+)
+if not defined AVD_NAME (
+  for /f "usebackq delims=" %%A in (`"%EMULATOR%" -list-avds`) do if not defined AVD_NAME set "AVD_NAME=%%A"
+)
+if not defined AVD_NAME (
+  echo No Android virtual devices were found. Create one in Android Studio Device Manager.
+  echo.
+  pause
+  exit /b 1
+)
+"%EMULATOR%" -list-avds | findstr /x /c:"%AVD_NAME%" >nul
 if errorlevel 1 (
-  echo AVD Pixel_4 was not found. Available AVDs:
+  echo Android virtual device "%AVD_NAME%" was not found. Available AVDs:
   "%EMULATOR%" -list-avds
   echo.
+  echo Set MEDAIX_AVD_NAME to an available AVD name, or leave it unset to use the first AVD.
   pause
   exit /b 1
 )
@@ -40,11 +102,11 @@ if not errorlevel 1 (
   exit /b 0
 )
 
-echo Starting Pixel_4 with host GPU acceleration and a cold boot.
+echo Starting %AVD_NAME% with host GPU acceleration and a cold boot.
 echo Emulator data is preserved; no wipe option is used.
 echo.
 
-"%EMULATOR%" -avd Pixel_4 -gpu host -accel on -no-snapshot-load
+"%EMULATOR%" -avd "%AVD_NAME%" -gpu host -accel on -no-snapshot-load -no-boot-anim
 if errorlevel 1 (
   echo.
   echo The emulator exited with an error.

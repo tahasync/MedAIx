@@ -1,7 +1,7 @@
 /// [SettingsRepository] backed by SharedPreferences.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/settings/data/settings_repository.dart';

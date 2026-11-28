@@ -4,10 +4,10 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tahasync_medaix/core/connectivity.dart';
 import 'package:tahasync_medaix/core/features.dart';
 import 'package:tahasync_medaix/core/router.dart';
@@ -31,11 +31,10 @@ class FakeAuthGateway implements AuthGateway {
   AuthSession? session;
   final bool configured;
 
-  /// Whether sign-up asks for the 6-digit code (as the hosted project does)
-  /// or signs the user straight in.
+  /// Whether sign-up asks for email verification or signs the fake user in.
   final bool confirmEmail;
 
-  /// The code [verifyEmailCode] accepts.
+  /// Retained for older test cases that seed verification-code input.
   final String validCode;
 
   int signUpCalls = 0;
@@ -62,6 +61,9 @@ class FakeAuthGateway implements AuthGateway {
   Stream<AuthSession?> get authStateChanges => _changes.stream;
 
   @override
+  bool get deletionUsesPassword => false;
+
+  @override
   Future<AuthResult> signIn({
     required String email,
     required String password,
@@ -78,18 +80,18 @@ class FakeAuthGateway implements AuthGateway {
     signUpCalls++;
     lastSignUpEmail = email;
     lastSignUpPassword = password;
-    if (confirmEmail) return const AuthResult(needsEmailConfirmation: true);
+    if (confirmEmail) return const AuthResult(needsEmailVerification: true);
     emit(kTestSession);
     return const AuthResult();
   }
 
   @override
-  Future<AuthResult> verifyEmailCode({
-    required String email,
-    required String code,
+  Future<AuthResult> checkEmailVerification({
+    String? email,
+    String? code,
   }) async {
     verifyCalls++;
-    if (code != validCode) {
+    if (code != null && code != validCode) {
       return const AuthResult(
         message: 'That code didn’t work. Check the email and try again.',
       );
@@ -99,13 +101,23 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<AuthResult> resendEmailCode({required String email}) async {
+  Future<AuthResult> resendEmailVerification({required String email}) async {
     resendCalls++;
-    return const AuthResult(needsEmailConfirmation: true);
+    return const AuthResult(needsEmailVerification: true);
   }
 
   @override
   Future<AuthResult> signInWithGoogle() async => const AuthResult();
+
+  @override
+  Future<AuthResult> reauthenticateForDeletion({String? password}) async =>
+      const AuthResult();
+
+  @override
+  Future<AuthResult> deleteCurrentAccount() async {
+    emit(null);
+    return const AuthResult();
+  }
 
   @override
   Future<void> signOut() async => emit(null);

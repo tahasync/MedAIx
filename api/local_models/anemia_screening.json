@@ -1,0 +1,90 @@
+{
+  "model_type": "medaix_anemia_logistic_v1",
+  "model_version": "anemia-logistic-v1",
+  "trained_at_utc": "2026-11-28T20:14:14.682595+00:00",
+  "dataset_sha256": "705a9b88c01d56fa11f4670ef029a784fc6ab0e5124c8c9f7c01f1549bbb5017",
+  "dataset_rows": 1421,
+  "positive_rows": 620,
+  "negative_rows": 801,
+  "numeric_features": [
+    "hemoglobin",
+    "mch",
+    "mchc",
+    "mcv"
+  ],
+  "coefficients": [
+    -0.3710396831152658,
+    -1.3489519553571612,
+    -0.035511325740731424,
+    0.04813839714882732,
+    -0.06332846157218519
+  ],
+  "numeric_means": {
+    "hemoglobin": 13.41273750879661,
+    "mch": 22.90562983814216,
+    "mchc": 30.251231527093683,
+    "mcv": 85.52378606615068
+  },
+  "numeric_scales": {
+    "hemoglobin": 1.9738507735407556,
+    "mch": 3.9679783504337385,
+    "mchc": 1.400404672796954,
+    "mcv": 9.633309852426274
+  },
+  "numeric_ranges": {
+    "hemoglobin": {
+      "minimum": 6.6,
+      "maximum": 16.9
+    },
+    "mch": {
+      "minimum": 16.0,
+      "maximum": 30.0
+    },
+    "mchc": {
+      "minimum": 27.8,
+      "maximum": 32.5
+    },
+    "mcv": {
+      "minimum": 69.4,
+      "maximum": 101.6
+    }
+  },
+  "excluded_features": {
+    "Gender": "binary encoding and intended use are undocumented"
+  },
+  "evaluation": {
+    "stratified_holdout": {
+      "threshold": 0.5,
+      "accuracy": 0.887719298245614,
+      "precision": 0.859375,
+      "recall": 0.8870967741935484,
+      "specificity": 0.8881987577639752,
+      "f1": 0.8730158730158729,
+      "roc_auc": 0.967741935483871,
+      "brier_score": 0.09714927937522705,
+      "true_positive": 110,
+      "true_negative": 143,
+      "false_positive": 18,
+      "false_negative": 14
+    },
+    "five_fold_cv": {
+      "roc_auc": {
+        "mean": 0.9729181902424364,
+        "standard_deviation": 0.0019396120607918462
+      },
+      "recall": {
+        "mean": 0.8548387096774194,
+        "standard_deviation": 0.02734810477066638
+      },
+      "specificity": {
+        "mean": 0.9101242236024845,
+        "standard_deviation": 0.011219528397172458
+      },
+      "brier_score": {
+        "mean": 0.0991726273565617,
+        "standard_deviation": 0.0017490146236300002
+      }
+    }
+  },
+  "intended_use": "local research/demo classification only; not for patient diagnosis or treatment"
+}

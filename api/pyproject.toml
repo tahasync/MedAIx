@@ -3,7 +3,7 @@ name = "medaix-api"
 version = "0.1.7"
 description = "MedAIx API — clinical decision-support backend (FastAPI)"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
@@ -15,6 +15,14 @@ dependencies = [
     # which makes a `uv sync --frozen` deploy one uvicorn release away from an
     # ImportError at startup.
     "python-dotenv>=1.0.1",
+    # Biomedical tokenization, parsing and entity recognition in the local
+    # simplifier. The pinned model currently requires spaCy 3.7.x.
+    "scispacy==0.6.2",
+    "spacy>=3.7.4,<3.8.0",
+    "numpy>=1.26.0,<2.0.0",
+    # spaCy 3.7 imports Click's legacy parser helper, removed in Click 9.
+    "click>=8.0,<8.2",
+    "en-core-sci-sm @ https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_sm-0.5.4.tar.gz",
     # Sprint 1 — report upload + OCR.
     # pytesseract is only a wrapper; it shells out to the Tesseract binary,
     # which must be installed separately (winget UB-Mannheim.TesseractOCR).
@@ -24,13 +32,12 @@ dependencies = [
     # numpy covers, and cv2 adds ~60 MB to every cold start on Render's free
     # tier for no benefit here.
     "pillow>=11.0.0",
-    "numpy>=2.1.0",
     # PDF support: selectable-text extraction plus scanned-page rendering.
     "pypdf>=5.1.0",
     # Renders every page of scanned PDFs and reads selectable text layers.
     "pymupdf>=1.24.0,<2.0.0",
     "python-multipart>=0.0.20",
-    # Verifies Supabase access tokens (ES256) against the project JWKS.
+    # Verifies Firebase ID tokens against Google's public signing keys.
     "pyjwt[crypto]>=2.10.0",
 ]
 
@@ -43,7 +50,10 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = ["-p", "no:cacheprovider"]
 filterwarnings = [
+    # spaCy 3.7's packaged tokenizer emits this known FutureWarning on Python 3.12.
+    "ignore:Possible set union at position 6328:FutureWarning:spacy\\.language",
     # Starlette 1.7 nudges toward httpx2; we stay on httpx until the API
     # actually needs HTTP/2 or async client features. Revisit before Sprint 12.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
