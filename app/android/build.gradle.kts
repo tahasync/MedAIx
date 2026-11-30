@@ -19,14 +19,12 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-// package:jni 1.1.0 pins compileSdk 35. The android-35 platform in this SDK is
-// incomplete (no android.jar or core-for-system-modules.jar), so AGP's
-// androidJdkImage file provider stays empty and
-// :jni:compileDebugJavaWithJavac cannot be configured. Compile that library
-// against the app compileSdk, which is a complete platform. Namespace and
-// ndkVersion on :jni are already set.
+// Compile plugin Android modules against the app's selected SDK. Some plugins
+// inherit Flutter's default compileSdk (36), which is too low for dependencies
+// that now require API 37. Namespace and NDK settings remain owned by each
+// plugin.
 subprojects {
-    if (name != "jni") {
+    if (name == "app") {
         return@subprojects
     }
     afterEvaluate {

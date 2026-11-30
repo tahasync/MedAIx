@@ -1686,11 +1686,11 @@ def test_add_missing_wellness_columns_upgrades_legacy_table(tmp_path) -> None:
 
     added = database.add_missing_wellness_columns(bind=legacy)
 
-    assert set(added) == {"label", "client_id"}
+    assert set(added) == {"label", "client_id", "note"}
     columns = {
         column["name"] for column in inspect(legacy).get_columns("wellness_logs")
     }
-    assert {"label", "client_id"} <= columns
+    assert {"label", "client_id", "note"} <= columns
     indexes = {index["name"] for index in inspect(legacy).get_indexes("wellness_logs")}
     assert "uq_wellness_logs_user_client_id" in indexes
     assert "ix_wellness_logs_user_logged_at" in indexes
@@ -1698,6 +1698,7 @@ def test_add_missing_wellness_columns_upgrades_legacy_table(tmp_path) -> None:
         assert connection.execute(
             text("SELECT log_type, value FROM wellness_logs")
         ).one() == ("water", 250.0)
+        assert connection.execute(text("SELECT note FROM wellness_logs")).scalar_one() is None
     assert database.add_missing_wellness_columns(bind=legacy) == []
 
 

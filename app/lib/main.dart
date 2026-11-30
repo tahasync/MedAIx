@@ -9,6 +9,7 @@ import 'core/router.dart';
 import 'core/widgets/widgets.dart';
 import 'features/auth/data/auth_gateway.dart';
 import 'features/settings/providers/settings_providers.dart';
+import 'features/wellness/ui/health_connect_foreground_sync.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -73,7 +74,9 @@ class MedAIxApp extends ConsumerWidget {
           );
           return MediaQuery(
             data: media.copyWith(textScaler: scaler),
-            child: child ?? const SizedBox.shrink(),
+            child: HealthConnectForegroundSync(
+              child: child ?? const SizedBox.shrink(),
+            ),
           );
         },
       ),

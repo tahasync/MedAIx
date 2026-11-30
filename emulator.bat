@@ -16,8 +16,9 @@ if not exist "%ADB_TEMP%" (
 )
 set "TEMP=%ADB_TEMP%"
 set "TMP=%ADB_TEMP%"
-REM Use a dedicated local ADB server port to avoid collisions with other tools.
-set "ANDROID_ADB_SERVER_PORT=5038"
+REM Share the standard ADB server port so Flutter, Android Studio and this
+REM launcher all see the same emulator.
+set "ANDROID_ADB_SERVER_PORT=5037"
 
 if not defined ANDROID_SDK_ROOT if exist "%USERPROFILE%\AppData\Local\Android\Sdk\emulator\emulator.exe" set "ANDROID_SDK_ROOT=%USERPROFILE%\AppData\Local\Android\Sdk"
 if not defined ANDROID_SDK_ROOT set "ANDROID_SDK_ROOT=%LOCALAPPDATA%\Android\Sdk"
@@ -25,6 +26,10 @@ if not defined ANDROID_HOME set "ANDROID_HOME=%ANDROID_SDK_ROOT%"
 
 set "EMULATOR=%ANDROID_SDK_ROOT%\emulator\emulator.exe"
 set "ADB=%ANDROID_SDK_ROOT%\platform-tools\adb.exe"
+REM Use the short Program Files (x86) path because CMD misparses its parens in IF.
+set "MINIMAL_ADB=%SystemDrive%\PROGRA~2\Minimal ADB and Fastboot\adb.exe"
+if defined MEDAIX_ADB set "ADB=%MEDAIX_ADB%"
+if not defined MEDAIX_ADB if exist "%MINIMAL_ADB%" set "ADB=%MINIMAL_ADB%"
 set "AVD_NAME=%MEDAIX_AVD_NAME%"
 set "QEMU_DIR=%ANDROID_SDK_ROOT%\emulator\qemu\windows-x86_64"
 set "PATH=%QEMU_DIR%;%ANDROID_SDK_ROOT%\emulator;%ANDROID_SDK_ROOT%\emulator\lib64;%ANDROID_SDK_ROOT%\emulator\lib64\qt\lib;%PATH%"
@@ -73,8 +78,8 @@ if not exist "%ADB%" (
 )
 
 if not defined AVD_NAME (
-  "%EMULATOR%" -list-avds | findstr /x /c:"Pixel_4" >nul
-  if not errorlevel 1 set "AVD_NAME=Pixel_4"
+  "%EMULATOR%" -list-avds | findstr /x /c:"Pixel_9" >nul
+  if not errorlevel 1 set "AVD_NAME=Pixel_9"
 )
 if not defined AVD_NAME (
   for /f "usebackq delims=" %%A in (`"%EMULATOR%" -list-avds`) do if not defined AVD_NAME set "AVD_NAME=%%A"
@@ -95,9 +100,19 @@ if errorlevel 1 (
   exit /b 1
 )
 
-"%ADB%" devices | findstr /b /c:"emulator-" >nul
+"%ADB%" start-server >nul 2>&1
+if errorlevel 1 (
+  echo Android Debug Bridge could not start its server:
+  echo %ADB%
+  echo Close conflicting ADB servers, then run this launcher again.
+  echo.
+  pause
+  exit /b 1
+)
+
+"%ADB%" devices | findstr /r /c:"emulator-[0-9][0-9]*[ ]*device" >nul
 if not errorlevel 1 (
-  echo An Android emulator is already running. Reusing it.
+  echo An Android emulator is already connected. Reusing it.
   "%ADB%" devices -l
   exit /b 0
 )

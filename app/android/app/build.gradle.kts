@@ -26,7 +26,7 @@ if (!hasReleaseSigning && gradle.startParameter.taskNames.any { it.contains("rel
 
 android {
     namespace = "com.tahasync.medaix"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = "30.0.16248370"
 
     compileOptions {
@@ -36,7 +36,7 @@ android {
 
     defaultConfig {
         applicationId = "com.tahasync.medaix"
-        minSdk = flutter.minSdkVersion
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

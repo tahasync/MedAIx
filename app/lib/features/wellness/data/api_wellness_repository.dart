@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/api/api_client.dart';
+import 'fasting_store.dart';
 import 'wellness_repository.dart';
 
 abstract interface class WellnessLocalStore {
@@ -73,6 +74,7 @@ class ApiWellnessRepository implements WellnessRepository {
     this._api, {
     required this.userId,
     WellnessLocalStore? localStore,
+    this.fastingStore,
     DateTime Function()? clock,
   }) : _localStore = localStore ?? SharedPreferencesWellnessStore(),
        _clock = clock ?? DateTime.now;
@@ -80,8 +82,15 @@ class ApiWellnessRepository implements WellnessRepository {
   final ApiClient _api;
   final String userId;
   final WellnessLocalStore _localStore;
+  final FastingStore? fastingStore;
   final DateTime Function() _clock;
   int _idCounter = 0;
+  String? _lastEntryClientId;
+  String? _lastEntryDay;
+  int _lastEntryTimezoneOffset = 0;
+  bool _lastEntrySynced = false;
+  FastingBucket? _lastWaterBucket;
+  int _lastWaterAmount = 0;
 
   @override
   Future<WellnessDay> today() async {
@@ -104,6 +113,56 @@ class ApiWellnessRepository implements WellnessRepository {
   }
 
   @override
+  Future<List<WellnessDay>> week({DateTime? end}) async {
+    final DateTime now = end ?? _clock();
+    final DateTime lastDay = DateTime.utc(now.year, now.month, now.day);
+    final int offset = now.timeZoneOffset.inMinutes;
+    final String lastDate = _formatDay(lastDay);
+    await _flushPending();
+    try {
+      final Map<String, dynamic> response = await _api.fetchWellnessWeek(
+        end: lastDay,
+        timezoneOffsetMinutes: offset,
+      );
+      final Object? rawDays = response['days'];
+      if (rawDays is! List<dynamic> || rawDays.length != 7) {
+        throw ApiException(
+          'The service returned an unexpected weekly summary.',
+        );
+      }
+      final List<WellnessDay> days = <WellnessDay>[];
+      for (final Object? rawDay in rawDays) {
+        if (rawDay is! Map<String, dynamic>) {
+          throw ApiException(
+            'The service returned an unexpected weekly summary.',
+          );
+        }
+        final WellnessDay day = WellnessDay.fromJson(rawDay);
+        final String date = day.date ?? lastDate;
+        await _localStore.writeDay(userId, date, day);
+        days.add(await _withPending(day, date, isOffline: false));
+      }
+      return days;
+    } on ApiException catch (error) {
+      if (error.statusCode != null && error.statusCode! < 500) rethrow;
+      final List<WellnessDay> days = <WellnessDay>[];
+      for (int index = 6; index >= 0; index--) {
+        final String date = _formatDay(lastDay.subtract(Duration(days: index)));
+        final WellnessDay cached =
+            await _localStore.readDay(userId, date) ?? _emptyDay(date);
+        days.add(
+          await _withPending(
+            cached.copyWith(isOffline: true),
+            date,
+            isOffline: true,
+          ),
+        );
+      }
+      return days;
+    }
+  }
+
+  @override
   Future<WellnessDay> addWater(int ml) => _record('water', ml);
 
   @override
@@ -113,12 +172,40 @@ class ApiWellnessRepository implements WellnessRepository {
   Future<WellnessDay> logExercise(String label, {int minutes = 10}) =>
       _record('exercise', minutes, label: label);
 
-  Future<WellnessDay> _record(String type, int value, {String? label}) async {
+  @override
+  Future<WellnessDay> saveCheckIn(int score, {String? note}) => _record(
+    'checkin',
+    score,
+    note: note
+        ?.replaceAll(
+          RegExp(
+            r'[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]',
+          ),
+          '',
+        )
+        .trim(),
+  );
+
+  @override
+  Future<WellnessDay> saveSleep(int minutes) => _record('sleep', minutes);
+
+  Future<WellnessDay> _record(
+    String type,
+    int value, {
+    String? label,
+    String? note,
+  }) async {
     final DateTime now = _clock();
     final int offset = now.timeZoneOffset.inMinutes;
     final String date = _formatDay(now);
     final String clientId =
         '$userId-${now.microsecondsSinceEpoch}-${_idCounter++}';
+    _lastEntryClientId = clientId;
+    _lastEntryDay = date;
+    _lastEntryTimezoneOffset = offset;
+    _lastEntrySynced = false;
+    _lastWaterBucket = null;
+    _lastWaterAmount = 0;
     final Map<String, dynamic> entry = <String, dynamic>{
       'client_id': clientId,
       'type': type,
@@ -126,11 +213,17 @@ class ApiWellnessRepository implements WellnessRepository {
       'occurred_at': now.toUtc().toIso8601String(),
       'timezone_offset_minutes': offset,
       'label': ?label,
+      'note': ?note,
     };
 
     final List<Map<String, dynamic>> queue = await _localStore.readPending(
       userId,
     );
+    if (type == 'checkin' || type == 'sleep') {
+      queue.removeWhere(
+        (item) => item['type'] == type && _entryDay(item) == date,
+      );
+    }
     queue.add(entry);
     await _localStore.writePending(userId, queue);
 
@@ -151,6 +244,8 @@ class ApiWellnessRepository implements WellnessRepository {
             ..removeWhere((item) => item['client_id'] == clientId);
       await _localStore.writePending(userId, remaining);
       await _localStore.writeDay(userId, date, saved);
+      await _recordWaterBucket(type, value, date, now);
+      _lastEntrySynced = true;
       return await _withPending(saved, date, isOffline: false);
     } on ApiException catch (error) {
       if (error.statusCode != null && error.statusCode! < 500) {
@@ -158,9 +253,96 @@ class ApiWellnessRepository implements WellnessRepository {
             await _localStore.readPending(userId)
               ..removeWhere((item) => item['client_id'] == clientId);
         await _localStore.writePending(userId, remaining);
+        _clearLastEntry(clientId);
         rethrow;
       }
+      await _recordWaterBucket(type, value, date, now);
       return optimistic;
+    }
+  }
+
+  @override
+  Future<WellnessDay?> undoLastEntry() async {
+    final String? clientId = _lastEntryClientId;
+    final String? date = _lastEntryDay;
+    if (clientId == null || date == null) return null;
+
+    final List<Map<String, dynamic>> queue = await _localStore.readPending(
+      userId,
+    );
+    final bool isPending = queue.any((entry) => entry['client_id'] == clientId);
+    if (isPending) {
+      queue.removeWhere((entry) => entry['client_id'] == clientId);
+      await _localStore.writePending(userId, queue);
+      await _removeLastWaterBucket(date);
+      final WellnessDay base =
+          await _localStore.readDay(userId, date) ?? _emptyDay(date);
+      _clearLastEntry(clientId);
+      return _overlayEntries(
+        base,
+        date,
+        isOffline: queue.any((entry) => _entryDay(entry) == date),
+      );
+    }
+    if (!_lastEntrySynced) return null;
+
+    try {
+      final WellnessDay deleted = WellnessDay.fromJson(
+        await _api.deleteWellnessLog(
+          clientId: clientId,
+          timezoneOffsetMinutes: _lastEntryTimezoneOffset,
+        ),
+      );
+      await _localStore.writeDay(userId, date, deleted);
+      await _removeLastWaterBucket(date);
+      _clearLastEntry(clientId);
+      return await _withPending(deleted, date, isOffline: false);
+    } on ApiException {
+      // An entry already confirmed by the service is left untouched offline.
+      _clearLastEntry(clientId);
+      return null;
+    }
+  }
+
+  void _clearLastEntry(String clientId) {
+    if (_lastEntryClientId != clientId) return;
+    _lastEntryClientId = null;
+    _lastEntryDay = null;
+    _lastEntrySynced = false;
+    _lastWaterBucket = null;
+    _lastWaterAmount = 0;
+  }
+
+  Future<void> _recordWaterBucket(
+    String type,
+    int value,
+    String day,
+    DateTime loggedAt,
+  ) async {
+    final FastingStore? store = fastingStore;
+    if (type != 'water' || store == null) return;
+    try {
+      _lastWaterBucket = await store.recordWater(
+        day,
+        value,
+        loggedAt.hour * 60 + loggedAt.minute,
+      );
+      if (_lastWaterBucket != null) _lastWaterAmount = value;
+    } on Exception {
+      // Local bucket display must never block the water log itself.
+    }
+  }
+
+  Future<void> _removeLastWaterBucket(String day) async {
+    final FastingBucket? bucket = _lastWaterBucket;
+    final FastingStore? store = fastingStore;
+    if (bucket == null || store == null || _lastWaterAmount <= 0) {
+      return;
+    }
+    try {
+      await store.removeWater(day, bucket, _lastWaterAmount);
+    } on Exception {
+      // Local bucket display is best effort; the saved log remains authoritative.
     }
   }
 
@@ -176,6 +358,9 @@ class ApiWellnessRepository implements WellnessRepository {
           await _api.createWellnessLog(Map<String, Object?>.from(entry)),
         );
         await _localStore.writeDay(userId, _entryDay(entry), saved);
+        if (entry['client_id'] == _lastEntryClientId) {
+          _lastEntrySynced = true;
+        }
       } on ApiException {
         remaining.add(entry);
       }
@@ -206,6 +391,8 @@ class ApiWellnessRepository implements WellnessRepository {
       int steps = base.steps;
       int minutes = base.exerciseMinutes;
       String? exercise = base.exerciseLabel;
+      WellnessCheckIn? checkIn = base.checkIn;
+      int? sleepMinutes = base.sleepMinutes;
       for (final Map<String, dynamic> entry in todays) {
         final int value = (entry['value'] as num).toInt();
         switch (entry['type']) {
@@ -219,6 +406,15 @@ class ApiWellnessRepository implements WellnessRepository {
             minutes += value;
             exercise = entry['label'] as String? ?? 'Exercise';
             break;
+          case 'checkin':
+            checkIn = WellnessCheckIn(
+              score: value,
+              note: entry['note'] as String?,
+            );
+            break;
+          case 'sleep':
+            sleepMinutes = value;
+            break;
         }
       }
       return base.copyWith(
@@ -226,6 +422,8 @@ class ApiWellnessRepository implements WellnessRepository {
         steps: steps,
         exerciseLabel: exercise,
         exerciseMinutes: minutes,
+        checkIn: checkIn,
+        sleepMinutes: sleepMinutes,
         date: day,
         pendingSyncCount: entries.length,
         isOffline: isOffline || todays.isNotEmpty,

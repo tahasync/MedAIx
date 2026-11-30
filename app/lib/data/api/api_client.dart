@@ -719,6 +719,23 @@ class ApiClient {
     );
   }
 
+  /// `GET /wellness/week` for seven local calendar days, oldest first.
+  Future<Map<String, dynamic>> fetchWellnessWeek({
+    required DateTime end,
+    required int timezoneOffsetMinutes,
+    Duration timeout = const Duration(seconds: 30),
+  }) {
+    final String localDate =
+        '${end.year.toString().padLeft(4, '0')}-'
+        '${end.month.toString().padLeft(2, '0')}-'
+        '${end.day.toString().padLeft(2, '0')}';
+    return getJson(
+      '/wellness/week?end=$localDate&timezone_offset_minutes=$timezoneOffsetMinutes',
+      fallback: 'Could not load this week’s habit log. Please try again.',
+      timeout: timeout,
+    );
+  }
+
   /// `POST /wellness/log`. Entries carry a client id so an offline replay is
   /// safe even if the server saved a request whose response was lost.
   Future<Map<String, dynamic>> createWellnessLog(
@@ -752,6 +769,151 @@ class ApiClient {
       rethrow;
     } on TimeoutException {
       throw _transportError(fallback);
+    } on SocketException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
+    } on http.ClientException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
+    } on HttpException catch (error) {
+      throw _transportError('The connection to MedAIx was interrupted.', error);
+    } on FormatException catch (error) {
+      throw ApiException(
+        'The service returned an unexpected response.',
+        error: error,
+      );
+    }
+  }
+
+  /// `DELETE /wellness/log/{clientId}` removes one synced entry.
+  Future<Map<String, dynamic>> deleteWellnessLog({
+    required String clientId,
+    required int timezoneOffsetMinutes,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    const String fallback =
+        'Could not undo this habit entry. Please try again.';
+    try {
+      final response = await _client
+          .delete(
+            Uri.parse(
+              '$baseUrl/wellness/log/${Uri.encodeComponent(clientId)}'
+              '?timezone_offset_minutes=$timezoneOffsetMinutes',
+            ),
+            headers: _authorized({}),
+          )
+          .timeout(timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final Object? body = jsonDecode(response.body);
+        if (body is Map<String, dynamic>) {
+          _requestSucceeded();
+          return body;
+        }
+        throw const FormatException('Expected a JSON object.');
+      }
+      throw ApiException(
+        _detailFrom(response, fallback: fallback),
+        statusCode: response.statusCode,
+      );
+    } on ApiException catch (error) {
+      _requestFailed(error);
+      rethrow;
+    } on TimeoutException catch (error) {
+      throw _transportError(fallback, error);
+    } on SocketException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
+    } on http.ClientException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
+    } on HttpException catch (error) {
+      throw _transportError('The connection to MedAIx was interrupted.', error);
+    } on FormatException catch (error) {
+      throw ApiException(
+        'The service returned an unexpected response.',
+        error: error,
+      );
+    }
+  }
+
+  /// Replaces the current signed-in user's imported total for one local day.
+  Future<Map<String, dynamic>> replaceImportedSteps({
+    required String day,
+    required int steps,
+    required int timezoneOffsetMinutes,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    const String fallback = 'Could not sync imported steps. Please try again.';
+    try {
+      final response = await _client
+          .put(
+            Uri.parse(
+              '$baseUrl/wellness/imported-steps/${Uri.encodeComponent(day)}',
+            ),
+            headers: _authorized({'Content-Type': 'application/json'}),
+            body: jsonEncode(<String, int>{
+              'steps': steps,
+              'timezone_offset_minutes': timezoneOffsetMinutes,
+            }),
+          )
+          .timeout(timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final Object? body = jsonDecode(response.body);
+        if (body is Map<String, dynamic>) {
+          _requestSucceeded();
+          return body;
+        }
+        throw const FormatException('Expected a JSON object.');
+      }
+      throw ApiException(
+        _detailFrom(response, fallback: fallback),
+        statusCode: response.statusCode,
+      );
+    } on ApiException catch (error) {
+      _requestFailed(error);
+      rethrow;
+    } on TimeoutException catch (error) {
+      throw _transportError(fallback, error);
+    } on SocketException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
+    } on http.ClientException catch (error) {
+      throw _transportError('Could not reach the MedAIx service.', error);
+    } on HttpException catch (error) {
+      throw _transportError('The connection to MedAIx was interrupted.', error);
+    } on FormatException catch (error) {
+      throw ApiException(
+        'The service returned an unexpected response.',
+        error: error,
+      );
+    }
+  }
+
+  /// Deletes only this account's `hc-steps-<day>` entries from the API.
+  Future<Map<String, dynamic>> deleteImportedSteps({
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    const String fallback =
+        'Could not delete imported steps. Please try again.';
+    try {
+      final response = await _client
+          .delete(
+            Uri.parse('$baseUrl/wellness/imported-steps'),
+            headers: _authorized({}),
+          )
+          .timeout(timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final Object? body = jsonDecode(response.body);
+        if (body is Map<String, dynamic>) {
+          _requestSucceeded();
+          return body;
+        }
+        throw const FormatException('Expected a JSON object.');
+      }
+      throw ApiException(
+        _detailFrom(response, fallback: fallback),
+        statusCode: response.statusCode,
+      );
+    } on ApiException catch (error) {
+      _requestFailed(error);
+      rethrow;
+    } on TimeoutException catch (error) {
+      throw _transportError(fallback, error);
     } on SocketException catch (error) {
       throw _transportError('Could not reach the MedAIx service.', error);
     } on http.ClientException catch (error) {

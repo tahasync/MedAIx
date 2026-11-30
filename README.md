@@ -10,10 +10,11 @@ sharing are not part of this release.
 > **Current milestone: Sprint 5 (Wk 9–10) — Integration Pass 1.** See
 > [`docs/roadmap.md`](docs/roadmap.md) for scope, checks, and limitations.
 >
-> **Android version:** `0.1.8+9` — local release tag `v0.1.8`.
-> This release improves authentication and account controls, normalizes scanned
-> CBC result units for trend charts, and makes update notes easier to read on
-> phones. See [`release-notes/v0.1.8.md`](release-notes/v0.1.8.md) and
+> **Android version:** `0.1.9+10` — local release tag `v0.1.9`.
+> This release updates the app palette and Wellness experience, including
+> weekly habit progress, check-ins, sleep logging, device-only fasting settings,
+> and optional Health Connect step import. See
+> [`release-notes/v0.1.9.md`](release-notes/v0.1.9.md) and
 > [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Live
@@ -66,6 +67,13 @@ Zero paid infrastructure.
 
 Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
+In PowerShell, keep uv's cache in the ignored workspace folder if the default
+user cache is not writable:
+
+```powershell
+$env:UV_CACHE_DIR = "$PWD\.uv-cache"
+```
+
 ```bash
 cd api
 uv sync --dev
@@ -81,7 +89,8 @@ cd api
 
 - Health: <http://localhost:8000/health>
 - Swagger: <http://localhost:8000/docs>
-- Tests: `uv run pytest -v`
+- Tests: `uv run pytest -v` (set `UV_CACHE_DIR` as above if the default cache
+  is not writable)
 
 Endpoints other than `/health` require `Authorization: Bearer <Firebase ID
 token>`. Set the required `FIREBASE_PROJECT_ID` on the API.
@@ -110,10 +119,11 @@ flutter run --dart-define=API_BASE_URL=http://localhost:8000 \
   --dart-define=MEDAIX_SPRINT=5
 ```
 
-On Windows with the Android emulator, `emulator.bat` starts an available AVD
-with host GPU, and `api.bat` runs the API in a separate shell after verifying
-its active database is PostgreSQL/Neon. Android Firebase settings come from the
-gitignored `google-services.json`; CI writes it from
+On Windows, `emulator.bat` starts the `Pixel_9` AVD with host GPU by default
+(override with `MEDAIX_AVD_NAME`), and shares the standard ADB server with
+Flutter. `api.bat` runs the API in a separate shell using the locked `uv`
+environment after verifying its active database is PostgreSQL/Neon. Android
+Firebase settings come from the gitignored `google-services.json`; CI writes it from
 `FIREBASE_ANDROID_CONFIG_JSON` before building.
 
 ### Database

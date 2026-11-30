@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
@@ -13,6 +14,53 @@ import 'package:tahasync_medaix/data/api/api_client.dart';
 import 'package:tahasync_medaix/data/api/api_repositories.dart';
 
 void main() {
+  test(
+    'Health Connect API replaces a daily total using authenticated JSON',
+    () async {
+      final List<http.Request> requests = <http.Request>[];
+      final ApiClient client = ApiClient(
+        baseUrl: 'http://localhost:8000',
+        accessToken: () => 'test-token',
+        client: MockClient((request) async {
+          requests.add(request);
+          return http.Response('{}', 200);
+        }),
+      );
+
+      await client.replaceImportedSteps(
+        day: '2026-11-30',
+        steps: 1234,
+        timezoneOffsetMinutes: 300,
+      );
+
+      expect(requests.single.method, 'PUT');
+      expect(requests.single.url.path, '/wellness/imported-steps/2026-11-30');
+      expect(requests.single.headers['authorization'], 'Bearer test-token');
+      expect(jsonDecode(requests.single.body), <String, int>{
+        'steps': 1234,
+        'timezone_offset_minutes': 300,
+      });
+    },
+  );
+
+  test('Health Connect deletion targets only imported step entries', () async {
+    late http.Request request;
+    final ApiClient client = ApiClient(
+      baseUrl: 'http://localhost:8000',
+      client: MockClient((received) async {
+        request = received;
+        return http.Response('{"deleted":true,"count":2}', 200);
+      }),
+    );
+
+    expect(await client.deleteImportedSteps(), <String, dynamic>{
+      'deleted': true,
+      'count': 2,
+    });
+    expect(request.method, 'DELETE');
+    expect(request.url.path, '/wellness/imported-steps');
+  });
+
   group('ApiClient.checkHealth', () {
     ApiClient clientWith(MockClient mock) =>
         ApiClient(baseUrl: 'http://localhost:8000', client: mock);

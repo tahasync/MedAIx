@@ -146,8 +146,7 @@ List<ReportValue> parseLabValues(String text) {
             status: status,
             statusText: statusText,
             explanation: _explain(name, status, low: low, high: high),
-            rangeLabel:
-                'Range $rawLow–${rangeFirst.namedGroup('high')}',
+            rangeLabel: 'Range $rawLow–${rangeFirst.namedGroup('high')}',
             unitCorrected: _unitWasCorrected(rawUnit, unit),
           ),
         );
@@ -212,9 +211,18 @@ String? _rangeLabel(RegExpMatch match, double? low, double? high, double? gt) {
 String? _cleanOcrUnit(String? unit, String marker) {
   final String key = marker.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
   final String? defaultUnit = switch (key) {
-    'hemoglobin' || 'hemoglobinhb' || 'haemoglobin' || 'haemoglobinhb' || 'hb' => 'g/dL',
+    'hemoglobin' ||
+    'hemoglobinhb' ||
+    'haemoglobin' ||
+    'haemoglobinhb' ||
+    'hb' => 'g/dL',
     'rbc' || 'totalrbc' || 'totalrbcs' => '×10⁶/µL',
-    'wbc' || 'wbctlc' || 'wbccounttlc' || 'tlc' || 'platelets' || 'plateletcount' => '×10³/µL',
+    'wbc' ||
+    'wbctlc' ||
+    'wbccounttlc' ||
+    'tlc' ||
+    'platelets' ||
+    'plateletcount' => '×10³/µL',
     _ => null,
   };
   if (unit == null || unit.trim().isEmpty) return defaultUnit;

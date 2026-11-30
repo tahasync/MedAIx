@@ -19,6 +19,7 @@ import '../../reports/data/report_models.dart';
 import '../../reports/data/reports_repository.dart';
 import '../../reports/providers/reports_providers.dart';
 import '../../reports/providers/trends_providers.dart';
+import '../../wellness/data/fasting_store.dart';
 import '../../wellness/data/wellness_repository.dart';
 import '../data/insights_repository.dart';
 import '../providers/home_providers.dart';
@@ -46,6 +47,15 @@ class HomeScreen extends ConsumerWidget {
         : storedName.trim();
     final AsyncValue<TrendOverview> trends = ref.watch(trendOverviewProvider);
     final AsyncValue<WellnessDay> habits = ref.watch(habitTodayProvider);
+    final String? userId = ref.watch(authControllerProvider)?.userId;
+    final DateTime now = DateTime.now();
+    final String todayKey =
+        '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final bool fastingToday = userId != null
+        ? ref.watch(fastingTodayProvider((userId, todayKey))).valueOrNull ??
+              false
+        : false;
     final AsyncValue<LabReport?> latest = ref.watch(latestReportProvider);
     final FeatureFlags features = ref.watch(featuresProvider);
     final bool firstRun = latest.hasValue && latest.valueOrNull == null;
@@ -176,6 +186,7 @@ class HomeScreen extends ConsumerWidget {
                         data: (day) => _HabitCard(
                           key: const ValueKey<String>('habits'),
                           day: day,
+                          fastingDay: fastingToday,
                         ),
                       ),
                     ),
@@ -373,15 +384,48 @@ class _LatestReportContent extends StatelessWidget {
 /// Home habit summary: a useful activity mark, explicit score, real progress,
 /// next step, and a clear route into Wellness.
 class _HabitCard extends StatelessWidget {
-  const _HabitCard({super.key, required this.day});
+  const _HabitCard({super.key, required this.day, this.fastingDay = false});
 
   final WellnessDay day;
+  final bool fastingDay;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final TextTheme text = Theme.of(context).textTheme;
     final int score = day.habitScore;
+    if (fastingDay) {
+      return Row(
+        children: [
+          const IconTile(
+            icon: LucideIcons.activity,
+            size: 64,
+            iconSize: 30,
+            radius: AppRadius.tile,
+          ),
+          const SizedBox(width: AppSpace.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Fasting day · goals paused.', style: text.titleMedium),
+                const SizedBox(height: AppSpace.xs),
+                Text(
+                  'Today’s habit goals are paused.',
+                  style: text.bodySmall?.copyWith(color: c.muted),
+                ),
+              ],
+            ),
+          ),
+          AppIconButton(
+            icon: LucideIcons.chevronRight,
+            label: 'Open wellness',
+            onCard: true,
+            onPressed: () => context.go(AppRoutes.wellness),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         const IconTile(

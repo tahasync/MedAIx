@@ -85,7 +85,12 @@ class AppSwitch extends StatelessWidget {
 
 /// Mockup `#toast`: 1.8 s floating plate above the nav. Use this instead of
 /// `ScaffoldMessenger.showSnackBar` directly so every toast looks the same.
-void showToast(BuildContext context, String message, {SnackBarAction? action}) {
+void showToast(
+  BuildContext context,
+  String message, {
+  SnackBarAction? action,
+  Duration duration = AppMotion.toast,
+}) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
   messenger
@@ -93,7 +98,7 @@ void showToast(BuildContext context, String message, {SnackBarAction? action}) {
     ..showSnackBar(
       SnackBar(
         content: Text(message),
-        duration: AppMotion.toast,
+        duration: duration,
         action: action,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpace.xl,

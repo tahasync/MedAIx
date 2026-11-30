@@ -12,6 +12,7 @@ import 'package:tahasync_medaix/features/reports/providers/reports_providers.dar
 import 'package:tahasync_medaix/features/settings/providers/settings_providers.dart';
 import 'package:tahasync_medaix/features/settings/ui/reminders_screen.dart';
 import 'package:tahasync_medaix/features/settings/ui/settings_screen.dart';
+import 'package:tahasync_medaix/features/wellness/ui/health_connect_settings_card.dart';
 
 import 'support/test_app.dart';
 
@@ -60,6 +61,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(HealthConnectSettingsCard), findsNothing);
       for (final label in const [
         'Preferences',
         'Records',

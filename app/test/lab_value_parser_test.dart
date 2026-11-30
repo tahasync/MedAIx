@@ -89,30 +89,33 @@ WBC Count (TLC) 4.0 - 11.0 x10^9/l 5.5 2.6 2.3
       },
     );
 
-    test('parses flattened TML CBC rows without mistaking unit exponents for results', () {
-      const String text = '''
+    test(
+      'parses flattened TML CBC rows without mistaking unit exponents for results',
+      () {
+        const String text = '''
 Hemoglobin (HB) 13.0 - 17.0 gidl 13.4 15.4 14.0
 Total RBCs 4.50 - 5.50 10*6luL. 4.58 5.08 4.92
 Platelet Count 150.0 - 450.0 10°9/L 315 237 148
 WBC Count (TLC) 40 - 11.0 x1049/1 5.5 2.6 2.3
 ''';
 
-      final List<ReportValue> values = parseLabValues(text);
+        final List<ReportValue> values = parseLabValues(text);
 
-      expect(values.map((value) => value.value), <String>[
-        '13.4 g/dL',
-        '4.58 ×10⁶/µL',
-        '315 ×10³/µL',
-        '5.5 ×10³/µL',
-      ]);
-      expect(values.map((value) => value.statusText), <String>[
-        'Normal',
-        'Normal',
-        'Normal',
-        'Normal',
-      ]);
-      expect(values.last.rangeLabel, 'Range 4.0–11.0');
-    });
+        expect(values.map((value) => value.value), <String>[
+          '13.4 g/dL',
+          '4.58 ×10⁶/µL',
+          '315 ×10³/µL',
+          '5.5 ×10³/µL',
+        ]);
+        expect(values.map((value) => value.statusText), <String>[
+          'Normal',
+          'Normal',
+          'Normal',
+          'Normal',
+        ]);
+        expect(values.last.rangeLabel, 'Range 4.0–11.0');
+      },
+    );
 
     test('keeps CBC results when OCR replaces superscript unit markers', () {
       const String text = '''
@@ -133,24 +136,27 @@ WBC Count (TLC) 40 - 11.0 x10�9 2.6 23 3.3
       expect(values.every((value) => value.unitCorrected), isTrue);
     });
 
-    test('fills recognized CBC units when the scan OCR drops the unit column', () {
-      const String text = '''
+    test(
+      'fills recognized CBC units when the scan OCR drops the unit column',
+      () {
+        const String text = '''
 Hemoglobin (HB) 13.0 - 17.0 15.4
 Total RBCs 4.50 - 5.50 5.08
 Platelet Count 150.0 - 450.0 237
 WBC Count (TLC) 4.0 - 11.0 2.6
 ''';
 
-      final List<ReportValue> values = parseLabValues(text);
+        final List<ReportValue> values = parseLabValues(text);
 
-      expect(values.map((value) => value.value), <String>[
-        '15.4 g/dL',
-        '5.08 ×10⁶/µL',
-        '237 ×10³/µL',
-        '2.6 ×10³/µL',
-      ]);
-      expect(values.every((value) => value.unitCorrected), isTrue);
-    });
+        expect(values.map((value) => value.value), <String>[
+          '15.4 g/dL',
+          '5.08 ×10⁶/µL',
+          '237 ×10³/µL',
+          '2.6 ×10³/µL',
+        ]);
+        expect(values.every((value) => value.unitCorrected), isTrue);
+      },
+    );
 
     test('does not treat a range-first row without its result as a value', () {
       expect(parseLabValues('Haemoglobin 11.5 - 16.0 g/dl'), isEmpty);

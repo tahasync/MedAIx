@@ -17,6 +17,7 @@ from sqlalchemy import (
     Index,
     String,
     Text,
+    Text,
 )
 from sqlalchemy.orm import relationship
 
@@ -145,6 +146,7 @@ class WellnessLog(Base):
     value = Column(Float, nullable=False)
     target = Column(Float, nullable=True)
     label = Column(String, nullable=True)
+    note = Column(Text, nullable=True)
     # Client-generated id makes offline replay safe after an ambiguous timeout.
     client_id = Column(String, nullable=True)
     logged_at = Column(DateTime, default=utc_now)

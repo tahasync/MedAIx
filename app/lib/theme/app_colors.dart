@@ -81,7 +81,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color onAiFill;
   Color get aiTint =>
       Color.alphaBlend(ai.withValues(alpha: isDark ? 0.10 : 0.04), surface);
-  Color get aiGlow => const Color(0x409333EA);
+  Color get aiGlow => const Color(0x409B4A8B);
 
   /// Scanner viewfinder backdrop and its foreground; identical in both
   /// themes because the camera feed behind it is dark.
@@ -98,21 +98,21 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Dark palette, mockup `.ph[data-t=d]`.
   static const AppColors dark = AppColors(
-    background: Color(0xFF0E1726),
-    surface: Color(0xFF1E293B),
-    surface2: Color(0xFF273449),
-    surfaceModal: Color(0xFF334155),
-    primary: Color(0xFFA8B0D5),
-    onPrimary: Color(0xFF0E1726),
-    text: Color(0xFFF1F5F9),
-    muted: Color(0xFFA3B1C6),
-    ok: Color(0xFF34D399),
-    warn: Color(0xFFFBBF24),
-    error: Color(0xFFF87171),
-    hairline: Color(0xFF334155),
-    outlineStrong: Color(0xFF8A99AE),
-    ai: Color(0xFFBDA7FF),
-    aiFill: Color(0xFF9333EA),
+    background: Color(0xFF0E0D15),
+    surface: Color(0xFF1E1D2B),
+    surface2: Color(0xFF2A293C),
+    surfaceModal: Color(0xFF353449),
+    primary: Color(0xFFB4BDEE),
+    onPrimary: Color(0xFF0E0D15),
+    text: Color(0xFFF1EEF4),
+    muted: Color(0xFFB2AEC3),
+    ok: Color(0xFF6FCFAE),
+    warn: Color(0xFFE7B65C),
+    error: Color(0xFFF58C9A),
+    hairline: Color(0xFF383750),
+    outlineStrong: Color(0xFF8E8AA6),
+    ai: Color(0xFFE6B8DC),
+    aiFill: Color(0xFF9B4A8B),
     onAiFill: Color(0xFFFFFFFF),
     viewfinder: Color(0xFF05050A),
     onViewfinder: Color(0xFFFFFFFF),
@@ -123,21 +123,21 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Light palette, mockup `.ph[data-t=l]`.
   static const AppColors light = AppColors(
-    background: Color(0xFFF8FAFC),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFE8EDF4),
+    background: Color(0xFFEFEAEB),
+    surface: Color(0xFFFCFAFA),
+    surface2: Color(0xFFE4DEE2),
     surfaceModal: Color(0xFFFFFFFF),
     primary: Color(0xFF182346),
     onPrimary: Color(0xFFFFFFFF),
-    text: Color(0xFF0F172A),
-    muted: Color(0xFF475569),
-    ok: Color(0xFF047857),
-    warn: Color(0xFF92400E),
-    error: Color(0xFFB91C1C),
-    hairline: Color(0xFFE2E8F0),
-    outlineStrong: Color(0xFF64748B),
-    ai: Color(0xFF6D45E8),
-    aiFill: Color(0xFF6D45E8),
+    text: Color(0xFF15131C),
+    muted: Color(0xFF5B566A),
+    ok: Color(0xFF17694F),
+    warn: Color(0xFF7F5200),
+    error: Color(0xFFA8243B),
+    hairline: Color(0xFFDDD6DB),
+    outlineStrong: Color(0xFF767084),
+    ai: Color(0xFF7E3B70),
+    aiFill: Color(0xFF7E3B70),
     onAiFill: Color(0xFFFFFFFF),
     viewfinder: Color(0xFF05050A),
     onViewfinder: Color(0xFFFFFFFF),

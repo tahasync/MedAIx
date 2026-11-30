@@ -1,9 +1,5 @@
-/// Material 3 [ThemeData] for both palettes, built entirely from
-/// [AppColors] and the tokens in `app_tokens.dart`.
-///
-/// Flat, minimal, production design: no gradients, no blur, no translucent
-/// surfaces, no elevation anywhere except the floating nav (which draws its
-/// own shadow). Depth comes from tone — `surface` on `background`.
+/// Material 3 themes for both palettes. Color roles come from [AppColors],
+/// with dimensions and motion defined in `app_tokens.dart`.
 library;
 
 import 'package:material_ui/material_ui.dart';

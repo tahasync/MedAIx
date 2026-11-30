@@ -28,20 +28,46 @@ fails the build if any come back.
 
 | Token | Dark | Light | Use |
 | --- | --- | --- | --- |
-| `background` | `#0E1726` | `#F8FAFC` | canvas |
-| `surface` | `#1E293B` | `#FFFFFF` | cards; light cards have a 1 px hairline |
-| `surface2` | `#273449` | `#E8EDF4` | raised tiles, inputs, ghost buttons, chips, nav |
-| `surfaceModal` | `#334155` | `#FFFFFF` | dialogs and bottom sheets |
-| `primary` / `onPrimary` | `#A8B0D5` / `#0E1726` | `#182346` / `#FFFFFF` | primary actions |
-| `text` | `#F1F5F9` | `#0F172A` | body and headings |
-| `muted` | `#A3B1C6` | `#475569` | secondary text |
-| `ai` / `aiFill` / `onAiFill` | `#BDA7FF` / `#9333EA` / `#FFFFFF` | `#6D45E8` / `#6D45E8` / `#FFFFFF` | automated content |
-| `ok` / `warn` / `error` | `#34D399` / `#FBBF24` / `#F87171` | `#047857` / `#92400E` / `#B91C1C` | status icon and word |
-| `hairline` / `outlineStrong` | `#334155` / `#8A99AE` | `#E2E8F0` / `#64748B` | dividers and visible boundaries |
+| `background` | `#0E0D15` | `#EFEAEB` | canvas |
+| `surface` | `#1E1D2B` | `#FCFAFA` | cards; light cards have a 1 px hairline |
+| `surface2` | `#2A293C` | `#E4DEE2` | raised tiles, inputs, ghost buttons, chips, nav |
+| `surfaceModal` | `#353449` | `#FFFFFF` | dialogs and bottom sheets |
+| `primary` / `onPrimary` | `#B4BDEE` / `#0E0D15` | `#182346` / `#FFFFFF` | primary actions |
+| `text` | `#F1EEF4` | `#15131C` | body and headings |
+| `muted` | `#B2AEC3` | `#5B566A` | secondary text |
+| `ai` / `aiFill` / `onAiFill` | `#E6B8DC` / `#9B4A8B` / `#FFFFFF` | `#7E3B70` / `#7E3B70` / `#FFFFFF` | automated content |
+| `ok` / `warn` / `error` | `#6FCFAE` / `#E7B65C` / `#F58C9A` | `#17694F` / `#7F5200` / `#A8243B` | status icon and word |
+| `hairline` / `outlineStrong` | `#383750` / `#8E8AA6` | `#DDD6DB` / `#767084` | dividers and visible boundaries |
 | `viewfinder` / `scanFrame` | `#05050A` / `#BFA9BA` | same | scanner |
 | `qrPaper` / `qrInk` | `#FFFFFF` / `#0E0D15` | same | QR tile |
 
-Depth uses tone: `background` → `surface` → `surfaceModal`. Automated cards use only `theme/ai_surface.dart`: solid `aiTint`, a 1.5 px `ai` border, and dark `aiGlow` on a busy AI action button. Dark mode has no black drop shadows. Status colour is paired with an icon; on modal surfaces only the icon uses a status colour and the word uses `text`.
+The Ink & Paper palette uses a warm, brand-derived paper light canvas and an ink-based dark canvas. Plum distinguishes rule-based automated content. `aiTint` blends `ai` at 4% over `surface` in light mode and 10% in dark mode; `aiGlow` is `#409B4A8B`.
+
+Contrast ratios use role over `background`, `surface`, `surface2`, and `surfaceModal`, in that order. Text roles meet 4.5:1; `outlineStrong` meets 3:1 on every layer.
+
+| Light role | Background | Surface | Surface2 | Modal |
+| --- | ---: | ---: | ---: | ---: |
+| text | 15.45 | 17.69 | 13.88 | 18.39 |
+| muted | 5.91 | 6.77 | 5.31 | 7.04 |
+| primary | 12.90 | 14.76 | 11.59 | 15.35 |
+| ok | 5.56 | 6.37 | 5.00 | 6.62 |
+| warn | 5.67 | 6.49 | 5.10 | 6.75 |
+| error | 5.92 | 6.78 | 5.32 | 7.05 |
+| ai | 6.42 | 7.35 | 5.77 | 7.65 |
+
+| Dark role | Background | Surface | Surface2 | Modal |
+| --- | ---: | ---: | ---: | ---: |
+| text | 16.81 | 14.44 | 12.34 | 10.51 |
+| muted | 8.96 | 7.69 | 6.57 | 5.60 |
+| primary | 10.54 | 9.05 | 7.73 | 6.59 |
+| ok | 10.31 | 8.86 | 7.57 | 6.45 |
+| warn | 10.34 | 8.88 | 7.59 | 6.47 |
+| error | 8.37 | 7.19 | 6.15 | 5.23 |
+| ai | 11.27 | 9.68 | 8.28 | 7.05 |
+
+`onPrimary` on `primary`: 15.35:1 light, 10.54:1 dark. `onAiFill` on `aiFill`: 7.65:1 light, 5.61:1 dark. `outlineStrong` ranges from 3.58:1 to 4.75:1 in light mode and 3.64:1 to 5.83:1 in dark mode. `ai` / `text` / `muted` on `aiTint`: 6.92 / 16.65 / 6.37 light and 7.80 / 11.64 / 6.20 dark.
+
+Depth uses tone: `background` → `surface` → `surfaceModal`. Automated cards use only `theme/ai_surface.dart`: solid `aiTint`, a 1.5 px `ai` border, and dark `aiGlow` on a busy automated action button. Dark mode has no black drop shadows. Status colour is paired with an icon and word.
 
 Brand (logo only): Ink `#0E0D15`, Navy `#182346`, Steel `#3D5387`, Slate `#7C83AD`, Mauve `#BFA9BA`. `Brand` stays unchanged.
 ## 3. Spacing, radius, size (`AppSpace`, `AppRadius`, `AppSize`)

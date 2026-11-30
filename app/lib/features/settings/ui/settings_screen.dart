@@ -17,12 +17,41 @@ import '../../../theme/app_theme.dart';
 import '../../auth/data/auth_gateway.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../profile/providers/profile_providers.dart';
+import '../../wellness/data/fasting_store.dart';
+import '../../wellness/ui/health_connect_settings_card.dart';
 import '../providers/settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   static bool _accountDeletionInProgress = false;
+
+  Future<void> _setFastingMode(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final String? userId = ref.read(authControllerProvider)?.userId;
+    if (userId == null) return;
+    final FastingStore store = ref.read(fastingStoreProvider(userId));
+    if (!enabled) {
+      await store.savePreferences(enabled: false);
+      ref.invalidate(fastingPreferencesProvider(userId));
+      return;
+    }
+    final ({int start, int end})? times =
+        await showDialog<({int start, int end})>(
+          context: context,
+          builder: (_) => const _FastingTimesDialog(),
+        );
+    if (times == null) return;
+    await store.savePreferences(
+      enabled: true,
+      startMinutes: times.start,
+      endMinutes: times.end,
+    );
+    ref.invalidate(fastingPreferencesProvider(userId));
+  }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final bool confirmed = await showConfirmSheet(
@@ -169,6 +198,10 @@ class SettingsScreen extends ConsumerWidget {
     final HapticsController haptics = ref.read(hapticsEnabledProvider.notifier);
     final bool followSystem = mode == ThemeMode.system;
     final FeatureFlags features = ref.watch(featuresProvider);
+    final String? userId = ref.watch(authControllerProvider)?.userId;
+    final FastingPreferences? fasting = userId == null
+        ? null
+        : ref.watch(fastingPreferencesProvider(userId)).valueOrNull;
     final String appVersion =
         ref.watch(installedVersionProvider).valueOrNull?.label ?? 'v0.1.4+5';
     final bool effectiveDark =
@@ -189,6 +222,16 @@ class SettingsScreen extends ConsumerWidget {
                     title: 'Reminders',
                     onTap: () => context.go(AppRoutes.reminders),
                   ),
+                ListRow(
+                  title: 'Fasting mode',
+                  subtitle: 'Device only. Set your own start and end times.',
+                  trailing: AppSwitch(
+                    value: fasting?.enabled ?? false,
+                    label: 'Fasting mode',
+                    onChanged: (enabled) =>
+                        unawaited(_setFastingMode(context, ref, enabled)),
+                  ),
+                ),
                 ListRow(
                   title: 'Dark appearance',
                   trailing: AppSwitch(
@@ -219,6 +262,7 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (features.healthConnect) const HealthConnectSettingsCard(),
           if (features.share || features.doctorPortal) ...[
             const SectionTitle('Records'),
             AppCard(
@@ -539,6 +583,79 @@ class _SheetFrame extends StatelessWidget {
       child: SingleChildScrollView(child: body),
     );
   }
+}
+
+class _FastingTimesDialog extends StatefulWidget {
+  const _FastingTimesDialog();
+
+  @override
+  State<_FastingTimesDialog> createState() => _FastingTimesDialogState();
+}
+
+class _FastingTimesDialogState extends State<_FastingTimesDialog> {
+  final TextEditingController _start = TextEditingController();
+  final TextEditingController _end = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _start.dispose();
+    _end.dispose();
+    super.dispose();
+  }
+
+  int? _minutes(String value) {
+    final RegExpMatch? match = RegExp(
+      r'^(\d{1,2}):(\d{2})$',
+    ).firstMatch(value.trim());
+    if (match == null) return null;
+    final int hour = int.parse(match.group(1)!);
+    final int minute = int.parse(match.group(2)!);
+    if (hour > 23 || minute > 59) return null;
+    return hour * 60 + minute;
+  }
+
+  void _save() {
+    final int? start = _minutes(_start.text);
+    final int? end = _minutes(_end.text);
+    if (start == null || end == null || start == end) {
+      setState(() => _error = 'Enter two different times in 24-hour format.');
+      return;
+    }
+    Navigator.of(context).pop((start: start, end: end));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Set fasting times'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _start,
+          decoration: const InputDecoration(labelText: 'Start time (HH:MM)'),
+          keyboardType: TextInputType.datetime,
+        ),
+        TextField(
+          controller: _end,
+          decoration: const InputDecoration(labelText: 'End time (HH:MM)'),
+          keyboardType: TextInputType.datetime,
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Text(_error!, style: TextStyle(color: context.colors.error)),
+          ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(onPressed: _save, child: const Text('Save')),
+    ],
+  );
 }
 
 /// A [PrimaryButton] filled with the error colour, for the single

@@ -49,8 +49,10 @@ flutter run \
 
 From the Android emulator the host PC is `10.0.2.2`, so use
 `--dart-define=API_BASE_URL=http://10.0.2.2:8000`. On Windows, the repo-root
-`emulator.bat` starts an available Android Virtual Device and `api.bat` starts
-the API. The emulator can reach the host API at `http://10.0.2.2:8000`.
+`emulator.bat` starts the `Pixel_9` Android Virtual Device with host GPU by
+default; set `MEDAIX_AVD_NAME` to choose another installed AVD. `api.bat` starts
+the API in a separate shell. The emulator can reach the host API at
+`http://10.0.2.2:8000`.
 
 Or at production:
 

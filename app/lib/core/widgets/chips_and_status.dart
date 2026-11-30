@@ -17,6 +17,11 @@ class AppChip extends StatelessWidget {
     this.large = false,
     this.expand = false,
     this.showCheck = true,
+    this.semanticsLabel,
+    this.minHeight,
+    this.tapHaptic = false,
+    this.compact = false,
+    this.maxLines = 1,
   });
 
   final String label;
@@ -32,6 +37,11 @@ class AppChip extends StatelessWidget {
 
   /// Show a check mark when selected.
   final bool showCheck;
+  final String? semanticsLabel;
+  final double? minHeight;
+  final bool tapHaptic;
+  final bool compact;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -53,9 +63,13 @@ class AppChip extends StatelessWidget {
         Flexible(
           child: Text(
             label,
-            maxLines: 1,
+            maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg),
+            style:
+                (compact
+                        ? Theme.of(context).textTheme.labelSmall
+                        : Theme.of(context).textTheme.labelMedium)
+                    ?.copyWith(color: fg),
           ),
         ),
       ],
@@ -64,7 +78,7 @@ class AppChip extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       selected: selected,
-      label: label,
+      label: semanticsLabel ?? label,
       excludeSemantics: true,
       child: Pressable(
         enabled: onTap != null,
@@ -76,16 +90,20 @@ class AppChip extends StatelessWidget {
             onTap: onTap == null
                 ? null
                 : () {
-                    playHaptic(context, (haptics) => haptics.select());
+                    playHaptic(
+                      context,
+                      (haptics) => tapHaptic ? haptics.tap() : haptics.select(),
+                    );
                     onTap!();
                   },
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: large ? AppSize.chipLarge : AppSize.chip,
+                minHeight:
+                    minHeight ?? (large ? AppSize.chipLarge : AppSize.chip),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSize.chipPaddingX,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? AppSpace.xxs : AppSize.chipPaddingX,
                 ),
                 child: Center(widthFactor: 1, child: content),
               ),

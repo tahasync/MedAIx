@@ -44,9 +44,9 @@ Large feature modules are kept focused by responsibility: onboarding state is
 in `features/onboarding/providers/onboarding_state.dart`; profile controls are
 in `profile_*_fields.dart` and profile read/edit views are separate files;
 feedback loading, states, switch and score ring have separate modules behind
-`core/widgets/feedback.dart`; update fetching and its prompt are split behind
+`core/widgets/feedback.dart`; update fetching and its dialog are split behind
 `core/update_checker.dart`; trend drawing lives in `features/reports/ui/trend_chart.dart`;
-and wellness logging dialogs live in `wellness_log_dialogs.dart`. The API
+and wellness logging sheets live in `features/wellness/ui/wellness_log_sheets.dart`. The API
 response DTOs live in `data/api/api_models.dart`, exported by `api_client.dart`.
 
 ## 1a. Larger files retained after the focused splits
@@ -145,14 +145,14 @@ the mockup disagree, the mockup wins.
 - Every colour comes from `context.colors.<token>` (`AppColors`). No hex
   literals or `Colors.*` outside `lib/theme/`. Status is never colour alone:
   use `StatusLabel` / `CardTag` so an icon and text accompany the colour.
-- Dark: bg `#0E1726`, surface `#1E293B`, surface2 `#273449`, modal `#334155`,
-  primary `#A8B0D5`, onPrimary `#0E1726`, text `#F1F5F9`, muted `#A3B1C6`,
-  ai `#BDA7FF`, aiFill `#9333EA`, ok `#34D399`, warn `#FBBF24`, error
-  `#F87171`, hairline `#334155`, outlineStrong `#8A99AE`.
-- Light: bg `#F8FAFC`, surface/modal `#FFFFFF`, surface2 `#E8EDF4`, primary
-  `#182346`, onPrimary `#FFFFFF`, text `#0F172A`, muted `#475569`, ai `#6D45E8`,
-  ok `#047857`, warn `#92400E`, error `#B91C1C`, hairline `#E2E8F0`,
-  outlineStrong `#64748B`.
+- Dark: bg `#0E0D15`, surface `#1E1D2B`, surface2 `#2A293C`, modal `#353449`,
+  primary `#B4BDEE`, onPrimary `#0E0D15`, text `#F1EEF4`, muted `#B2AEC3`,
+  ai `#E6B8DC`, aiFill `#9B4A8B`, ok `#6FCFAE`, warn `#E7B65C`, error
+  `#F58C9A`, hairline `#383750`, outlineStrong `#8E8AA6`.
+- Light: bg `#EFEAEB`, surface `#FCFAFA`, surface2 `#E4DEE2`, modal `#FFFFFF`,
+  primary `#182346`, onPrimary `#FFFFFF`, text `#15131C`, muted `#5B566A`,
+  ai `#7E3B70`, aiFill `#7E3B70`, ok `#17694F`, warn `#7F5200`, error
+  `#A8243B`, hairline `#DDD6DB`, outlineStrong `#767084`.
 - Theme mode System / Light / Dark persisted in SharedPreferences and
   selectable in Settings.
 - Type is Figtree (bundled in `assets/fonts`, not google_fonts): h1 28/700

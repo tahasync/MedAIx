@@ -20,6 +20,10 @@ Then open a new PowerShell window and run this script again.
 
 Push-Location $PSScriptRoot
 try {
+    if (-not $env:UV_CACHE_DIR) {
+        $env:UV_CACHE_DIR = Join-Path $PSScriptRoot '.uv-cache'
+    }
+
     & $uvPath python install 3.12
     if ($LASTEXITCODE -ne 0) {
         throw "uv could not install Python 3.12 (exit code $LASTEXITCODE)."

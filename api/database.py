@@ -180,7 +180,7 @@ def add_missing_user_columns(bind=None) -> list[str]:
 
 
 def add_missing_wellness_columns(bind=None) -> list[str]:
-    """Add Sprint 4 wellness fields to databases created by older releases."""
+    """Add wellness fields to databases created by older releases."""
     from sqlalchemy import inspect
 
     from models import WellnessLog

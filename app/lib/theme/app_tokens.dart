@@ -125,6 +125,11 @@ abstract final class AppSize {
 
   /// Linear progress bar.
   static const double progressBar = 8;
+  static const double wellnessProgressBar = 6;
+
+  /// Wellness habit score ring.
+  static const double habitRing = 96;
+  static const double habitRingStroke = 9;
 
   /// Switch track and thumb.
   static const double switchWidth = 52;

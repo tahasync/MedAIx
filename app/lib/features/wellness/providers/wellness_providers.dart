@@ -33,6 +33,28 @@ class WellnessController extends AsyncNotifier<WellnessDay> {
   Future<bool?> logExercise(String label, {int minutes = 10}) =>
       _mutate((repo) => repo.logExercise(label, minutes: minutes));
 
+  Future<bool?> saveCheckIn(int score, {String? note}) =>
+      _mutate((repo) => repo.saveCheckIn(score, note: note));
+
+  Future<bool?> saveSleep(int minutes) =>
+      _mutate((repo) => repo.saveSleep(minutes));
+
+  Future<WellnessDay?> undoLastEntry() async {
+    if (_pending) return null;
+    _pending = true;
+    try {
+      final WellnessDay? updated = await ref
+          .read(wellnessRepositoryProvider)
+          .undoLastEntry();
+      if (updated != null) state = AsyncData(updated);
+      return updated;
+    } on Exception {
+      return null;
+    } finally {
+      _pending = false;
+    }
+  }
+
   Future<bool?> _mutate(
     Future<WellnessDay> Function(WellnessRepository repo) action,
   ) async {
@@ -51,4 +73,8 @@ class WellnessController extends AsyncNotifier<WellnessDay> {
 
 final wellnessProvider = AsyncNotifierProvider<WellnessController, WellnessDay>(
   WellnessController.new,
+);
+
+final wellnessWeekProvider = FutureProvider<List<WellnessDay>>(
+  (ref) => ref.watch(wellnessRepositoryProvider).week(),
 );

@@ -1,29 +1,55 @@
 # MedAIx color system
 
-This is the canonical UI palette for Flutter. The values live in `app/lib/theme/app_colors.dart`; widgets read them through `context.colors`. `Brand` remains unchanged and is reserved for logos and launcher artwork. Project design rules are in [`engineering-guide.md`](engineering-guide.md) §3.
+This is the canonical UI palette for Flutter. The values live in `app/lib/theme/app_colors.dart`; widgets read them through `context.colors`. `Brand` remains unchanged and is reserved for logos and launcher artwork. The light palette uses warm paper derived from the brand palette, the dark palette uses brand ink, and plum marks rule-based automated surfaces. Project design rules are in [`engineering-guide.md`](engineering-guide.md) §3.
 
 ## UI tokens
 
 | Token | Light | Dark |
 |---|---|---|
-| background | #F8FAFC | #0E1726 |
-| surface | #FFFFFF | #1E293B |
-| surface2 | #E8EDF4 | #273449 |
-| surfaceModal | #FFFFFF | #334155 |
-| text | #0F172A | #F1F5F9 |
-| muted | #475569 | #A3B1C6 |
-| primary / onPrimary | #182346 / #FFFFFF | #A8B0D5 / #0E1726 |
-| ai | #6D45E8 | #BDA7FF |
-| aiFill / onAiFill | #6D45E8 / #FFFFFF | #9333EA / #FFFFFF |
-| ok | #047857 | #34D399 |
-| warn | #92400E | #FBBF24 |
-| error | #B91C1C | #F87171 |
-| hairline | #E2E8F0 | #334155 |
-| outlineStrong | #64748B | #8A99AE |
+| background | #EFEAEB | #0E0D15 |
+| surface | #FCFAFA | #1E1D2B |
+| surface2 | #E4DEE2 | #2A293C |
+| surfaceModal | #FFFFFF | #353449 |
+| text | #15131C | #F1EEF4 |
+| muted | #5B566A | #B2AEC3 |
+| primary / onPrimary | #182346 / #FFFFFF | #B4BDEE / #0E0D15 |
+| ai | #7E3B70 | #E6B8DC |
+| aiFill / onAiFill | #7E3B70 / #FFFFFF | #9B4A8B / #FFFFFF |
+| ok | #17694F | #6FCFAE |
+| warn | #7F5200 | #E7B65C |
+| error | #A8243B | #F58C9A |
+| hairline | #DDD6DB | #383750 |
+| outlineStrong | #767084 | #8E8AA6 |
 
 `aiTint` is `ai` at 4% over `surface` in light mode and 10% in dark mode. Scanner and QR tokens are unchanged.
 
-The dark `primary` is slightly lighter than the initial proposal so it clears 4.5:1 against the modal layer too.
+`aiGlow` is `#409B4A8B` in both themes. Text roles meet 4.5:1 over all four surface layers; `outlineStrong` meets 3:1.
+
+## Contrast ratios
+
+Each value is role over background, surface, surface2, and modal, in that order.
+
+| Light role | Background | Surface | Surface2 | Modal |
+|---|---:|---:|---:|---:|
+| text | 15.45 | 17.69 | 13.88 | 18.39 |
+| muted | 5.91 | 6.77 | 5.31 | 7.04 |
+| primary | 12.90 | 14.76 | 11.59 | 15.35 |
+| ok | 5.56 | 6.37 | 5.00 | 6.62 |
+| warn | 5.67 | 6.49 | 5.10 | 6.75 |
+| error | 5.92 | 6.78 | 5.32 | 7.05 |
+| ai | 6.42 | 7.35 | 5.77 | 7.65 |
+
+| Dark role | Background | Surface | Surface2 | Modal |
+|---|---:|---:|---:|---:|
+| text | 16.81 | 14.44 | 12.34 | 10.51 |
+| muted | 8.96 | 7.69 | 6.57 | 5.60 |
+| primary | 10.54 | 9.05 | 7.73 | 6.59 |
+| ok | 10.31 | 8.86 | 7.57 | 6.45 |
+| warn | 10.34 | 8.88 | 7.59 | 6.47 |
+| error | 8.37 | 7.19 | 6.15 | 5.23 |
+| ai | 11.27 | 9.68 | 8.28 | 7.05 |
+
+`onPrimary` on `primary`: 15.35:1 light, 10.54:1 dark. `onAiFill` on `aiFill`: 7.65:1 light, 5.61:1 dark. `outlineStrong` ranges from 3.58:1 to 4.75:1 in light mode and 3.64:1 to 5.83:1 in dark mode. `ai` / `text` / `muted` on `aiTint`: 6.92 / 16.65 / 6.37 light and 7.80 / 11.64 / 6.20 dark.
 
 ## Layers and use
 
@@ -31,7 +57,7 @@ The dark `primary` is slightly lighter than the initial proposal so it clears 4.
 - Layer 1: `surface`; light-mode cards use a 1 px `hairline` border.
 - Layer 2: `surfaceModal` for dialogs and bottom sheets.
 - Dark mode has no black drop shadows. The floating navigation uses `surface2` and a top hairline; the light navigation may use `AppShadow.nav`.
-- Automated content uses only `app/lib/theme/ai_surface.dart`: a solid `aiTint`, a 1.5 px `ai` border, and a dark `aiGlow` on a busy AI action button. Purple is reserved for automated content and always appears with its label/icon.
+- Automated content uses only `app/lib/theme/ai_surface.dart`: a solid `aiTint`, a 1.5 px `ai` border, and a dark `aiGlow` on a busy automated action button. Plum is reserved for automated content and is paired with its label or icon.
 - `ok`, `warn`, and `error` use icons and words. On modal surfaces, status color is icon-only and the word uses `text`.
 - Inputs and unselected chips use a visible fill or `outlineStrong` border.
 

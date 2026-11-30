@@ -5,19 +5,22 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import io.flutter.embedding.android.FlutterActivity
+import android.os.Build
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import androidx.core.content.ContextCompat
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     // The emulator's graphics stack drops Flutter's separate surface and
     // leaves a black window. Texture mode paints in the normal view.
     override fun getRenderMode(): RenderMode = RenderMode.texture
 
     private val cameraPermissionRequestCode = 9217
+    private val activityRecognitionRequestCode = 9218
     private var cameraPermissionResult: MethodChannel.Result? = null
+    private var activityRecognitionPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -36,6 +39,39 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, HEALTH_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "requestActivityRecognitionPermission" ->
+                        requestActivityRecognitionPermission(result)
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun requestActivityRecognitionPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACTIVITY_RECOGNITION,
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        if (activityRecognitionPermissionResult != null) {
+            result.error(
+                "permission_request_in_progress",
+                "Activity recognition permission is already being requested.",
+                null,
+            )
+            return
+        }
+        activityRecognitionPermissionResult = result
+        requestPermissions(
+            arrayOf(Manifest.permission.ACTIVITY_RECOGNITION),
+            activityRecognitionRequestCode,
+        )
     }
 
     private fun requestCameraPermission(result: MethodChannel.Result) {
@@ -65,6 +101,12 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == activityRecognitionRequestCode) {
+            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            activityRecognitionPermissionResult?.success(granted)
+            activityRecognitionPermissionResult = null
+            return
+        }
         if (requestCode != cameraPermissionRequestCode) return
 
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
@@ -79,5 +121,6 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val CAMERA_CHANNEL = "com.tahasync.medaix/camera_permission"
+        const val HEALTH_CHANNEL = "com.tahasync.medaix/health_permissions"
     }
 }

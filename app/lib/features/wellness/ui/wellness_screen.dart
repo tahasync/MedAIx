@@ -1,8 +1,9 @@
 /// Personal daily wellness log for water, steps and recorded movement.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/widgets.dart';
@@ -10,97 +11,253 @@ import '../../../theme/app_theme.dart';
 import '../../auth/data/session_errors.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../home/providers/home_providers.dart';
+import '../data/fasting_store.dart';
+import '../data/wellness_constants.dart';
+import '../data/wellness_goal_celebration_store.dart';
 import '../data/wellness_repository.dart';
 import '../providers/wellness_providers.dart';
-import 'wellness_log_dialogs.dart';
+import 'wellness_content.dart';
+import 'wellness_log_sheets.dart';
 
-/// One tap of the water button, as in the mockup.
-const int kWaterStepMl = 250;
+export '../data/wellness_constants.dart' show kWaterStepMl, formatThousands;
 
-class WellnessScreen extends ConsumerWidget {
+class WellnessScreen extends ConsumerStatefulWidget {
   const WellnessScreen({super.key});
 
-  Future<void> _addWater(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<WellnessScreen> createState() => _WellnessScreenState();
+}
+
+class _WellnessScreenState extends ConsumerState<WellnessScreen> {
+  final Set<String> _scheduledCelebrations = <String>{};
+
+  Future<void> _addWater(int millilitres) async {
     final bool? ok = await ref
         .read(wellnessProvider.notifier)
-        .addWater(kWaterStepMl);
-    if (ok == null || !context.mounted) return;
-    playHaptic(context, (haptics) => ok ? haptics.success() : haptics.error());
-    ref.invalidate(habitTodayProvider);
-    showToast(
-      context,
-      ok
-          ? 'Added $kWaterStepMl ml of water'
-          : 'Couldn’t log water. Today’s log is unchanged.',
+        .addWater(millilitres);
+    if (ok == null || !mounted) return;
+    _finishMutation(
+      ok,
+      success: 'Added $millilitres ml of water',
+      failure: 'Couldn’t log water. Today’s log is unchanged.',
     );
   }
 
-  Future<void> _logActivity(BuildContext context, WidgetRef ref) async {
-    final MovementEntry? entry = await showDialog<MovementEntry>(
-      context: context,
-      builder: (_) => const LogMovementDialog(),
-    );
-    if (entry == null || !context.mounted) return;
-    final bool? ok = await ref
-        .read(wellnessProvider.notifier)
-        .logExercise(entry.activity, minutes: entry.minutes);
-    if (ok == null || !context.mounted) return;
-    playHaptic(context, (haptics) => ok ? haptics.success() : haptics.error());
-    ref.invalidate(habitTodayProvider);
-    showToast(
-      context,
-      ok
-          ? '${entry.activity} logged'
-          : 'Couldn’t log the activity. Today’s log is unchanged.',
-    );
-  }
-
-  Future<void> _logSteps(BuildContext context, WidgetRef ref) async {
-    final int? steps = await showDialog<int>(
-      context: context,
-      builder: (_) => const LogStepsDialog(),
-    );
-    if (steps == null || !context.mounted) return;
+  Future<void> _logSteps(int steps) async {
     final bool? ok = await ref.read(wellnessProvider.notifier).addSteps(steps);
-    if (ok == null || !context.mounted) return;
+    if (ok == null || !mounted) return;
+    _finishMutation(
+      ok,
+      success: 'Added ${formatThousands(steps)} steps',
+      failure: 'Couldn’t log steps. Today’s log is unchanged.',
+    );
+  }
+
+  Future<void> _logActivity(String activity, int minutes) async {
+    final bool? ok = await ref
+        .read(wellnessProvider.notifier)
+        .logExercise(activity, minutes: minutes);
+    if (ok == null || !mounted) return;
+    _finishMutation(
+      ok,
+      success: '$activity logged',
+      failure: 'Couldn’t log the activity. Today’s log is unchanged.',
+    );
+  }
+
+  void _finishMutation(
+    bool ok, {
+    required String success,
+    required String failure,
+  }) {
     playHaptic(context, (haptics) => ok ? haptics.success() : haptics.error());
     ref.invalidate(habitTodayProvider);
+    ref.invalidate(wellnessWeekProvider);
+    ref.invalidate(fastingWaterBucketsProvider);
     showToast(
       context,
-      ok
-          ? 'Added ${formatThousands(steps)} steps'
-          : 'Couldn’t log steps. Today’s log is unchanged.',
+      ok ? success : failure,
+      duration: ok ? const Duration(seconds: 5) : AppMotion.toast,
+      action: ok
+          ? SnackBarAction(
+              label: 'Undo',
+              onPressed: () => unawaited(_undoLastEntry()),
+            )
+          : null,
     );
+  }
+
+  Future<void> _undoLastEntry() async {
+    final WellnessDay? updated = await ref
+        .read(wellnessProvider.notifier)
+        .undoLastEntry();
+    if (updated == null || !mounted) return;
+    playHaptic(context, (haptics) => haptics.select());
+    ref.invalidate(habitTodayProvider);
+    ref.invalidate(wellnessWeekProvider);
+    ref.invalidate(fastingWaterBucketsProvider);
+  }
+
+  Future<void> _openWaterSheet() async {
+    final int? amount = await showWaterSheet(context);
+    if (amount != null && mounted) await _addWater(amount);
+  }
+
+  Future<void> _openStepsSheet() async {
+    final int? amount = await showStepsSheet(context);
+    if (amount != null && mounted) await _logSteps(amount);
+  }
+
+  Future<void> _openMovementSheet() async {
+    final MovementEntry? entry = await showMovementSheet(context);
+    if (entry != null && mounted) {
+      await _logActivity(entry.activity, entry.minutes);
+    }
+  }
+
+  Future<void> _saveCheckIn(int score, String? note) async {
+    final bool? ok = await ref
+        .read(wellnessProvider.notifier)
+        .saveCheckIn(score, note: note);
+    if (ok == null || !mounted) return;
+    if (ok) playHaptic(context, (haptics) => haptics.select());
+    ref.invalidate(habitTodayProvider);
+    ref.invalidate(wellnessWeekProvider);
+    showToast(context, ok ? 'Check-in saved' : 'Couldn’t save the check-in.');
+  }
+
+  Future<void> _saveSleep(int minutes) async {
+    final bool? ok = await ref
+        .read(wellnessProvider.notifier)
+        .saveSleep(minutes);
+    if (ok == null || !mounted) return;
+    ref.invalidate(habitTodayProvider);
+    ref.invalidate(wellnessWeekProvider);
+    showToast(context, ok ? 'Sleep saved' : 'Couldn’t save sleep.');
+  }
+
+  Future<void> _openSleepSheet() async {
+    final int? minutes = await showSleepSheet(context);
+    if (minutes != null && mounted) await _saveSleep(minutes);
+  }
+
+  Future<void> _setFastingDay(String userId, String day, bool enabled) async {
+    await ref.read(fastingStoreProvider(userId)).setFasting(day, enabled);
+    ref.invalidate(fastingDayProvider((userId, day)));
+    ref.invalidate(fastingTodayProvider((userId, day)));
+    ref.invalidate(fastingWeekProvider);
+    ref.invalidate(fastingWaterBucketsProvider);
+    ref.invalidate(habitTodayProvider);
+  }
+
+  Future<void> _openDaySheet(WellnessDay day) =>
+      showWellnessDaySheet(context, day);
+
+  Future<void> _refresh() async {
+    await ref.read(wellnessProvider.notifier).refresh();
+    ref.invalidate(wellnessWeekProvider);
+    try {
+      await ref.read(wellnessWeekProvider.future);
+    } on Exception {
+      // The page state displays its own cached or error content.
+    }
+  }
+
+  void _scheduleGoalCelebration(WellnessDay day) {
+    final Set<String> reached = <String>{
+      if (day.waterGoalMl != null &&
+          day.waterGoalMl! > 0 &&
+          day.waterMl >= day.waterGoalMl!)
+        'water',
+      if (day.stepGoal > 0 && day.steps >= day.stepGoal) 'steps',
+      if (day.exerciseLabel != null) 'movement',
+    };
+    if (reached.isEmpty) return;
+
+    final String userId =
+        ref.read(authControllerProvider)?.userId ?? 'signed-out';
+    final String date = day.date ?? _formatLocalDay(DateTime.now());
+    final List<String> ordered = reached.toList()..sort();
+    final String signature = '$userId:$date:${ordered.join(',')}';
+    if (!_scheduledCelebrations.add(signature)) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_celebrateNewGoals(userId, date, reached));
+    });
+  }
+
+  Future<void> _celebrateNewGoals(
+    String userId,
+    String date,
+    Set<String> reached,
+  ) async {
+    try {
+      final Set<String> newlyReached = await ref
+          .read(wellnessGoalCelebrationStoreProvider)
+          .markNewlyReached(userId: userId, day: date, reached: reached);
+      if (!mounted) return;
+      for (final String _ in newlyReached) {
+        ref.read(appHapticsProvider).success();
+      }
+    } on Object {
+      // Celebration storage must never prevent the daily log from rendering.
+    }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     ref.listen(wellnessProvider, (_, next) {
-      final day = next.valueOrNull;
+      final WellnessDay? day = next.valueOrNull;
       ref.read(appBannerProvider.notifier)
         ..setOutboxOffline(day?.isOffline == true)
         ..setOutboxSyncing((day?.pendingSyncCount ?? 0) > 0);
     });
     final AsyncValue<WellnessDay> day = ref.watch(wellnessProvider);
-    final WellnessDay? value = day.valueOrNull;
-
+    final AsyncValue<List<WellnessDay>> week = ref.watch(wellnessWeekProvider);
+    final String? userId = ref.watch(authControllerProvider)?.userId;
+    final FastingPreferences? fastingPreferences = userId == null
+        ? null
+        : ref.watch(fastingPreferencesProvider(userId)).valueOrNull;
+    final String todayKey = _formatLocalDay(DateTime.now());
+    final bool fastingAvailable =
+        fastingPreferences?.enabled == true &&
+        fastingPreferences?.hasTimes == true;
+    final bool fastingDay = userId != null && fastingAvailable
+        ? ref.watch(fastingDayProvider((userId, todayKey))).valueOrNull ?? false
+        : false;
+    final Map<FastingBucket, int> fastingWaterBuckets =
+        userId != null && fastingDay
+        ? ref
+                  .watch(fastingWaterBucketsProvider((userId, todayKey)))
+                  .valueOrNull ??
+              <FastingBucket, int>{}
+        : <FastingBucket, int>{};
+    final List<WellnessDay> weekValues =
+        week.valueOrNull ?? const <WellnessDay>[];
+    final Set<String> fastingDates = userId != null && weekValues.length == 7
+        ? ref
+                  .watch(
+                    fastingWeekProvider((
+                      userId,
+                      weekValues.map((value) => value.date ?? '').join('|'),
+                    )),
+                  )
+                  .valueOrNull ??
+              <String>{}
+        : <String>{};
     return AppScaffold(
       body: AppScreen(
         header: ScreenHeader(
           title: 'Wellness',
-          subtitle: value == null ? null : _dayLabel(value.date),
+          subtitle: day.valueOrNull == null
+              ? null
+              : _dayLabel(day.valueOrNull!.date),
         ),
-        onRefresh: () => ref.read(wellnessProvider.notifier).refresh(),
+        onRefresh: _refresh,
         children: day.when(
           skipLoadingOnReload: true,
           skipLoadingOnRefresh: true,
-          loading: () => const [
-            SkeletonCard(height: 116),
-            SizedBox(height: AppSpace.cardGap),
-            SkeletonCard(height: 116),
-            SizedBox(height: AppSpace.cardGap),
-            SkeletonCard(height: 96),
-          ],
+          loading: _skeleton,
           error: (error, _) => [
             isSessionExpired(error)
                 ? ErrorState.sessionExpired(
@@ -119,109 +276,47 @@ class WellnessScreen extends ConsumerWidget {
                         ref.read(wellnessProvider.notifier).refresh(),
                   ),
           ],
-          data: (d) => [
-            _TodayProgressCard(day: d),
-            const SectionTitle('Hydration'),
-            _HabitCard(
-              icon: LucideIcons.droplet,
-              title: 'Water',
-              subtitle: d.waterGoalMl == null
-                  ? '${formatThousands(d.waterMl)} ml logged · ${d.waterGoalNote}'
-                  : '${formatThousands(d.waterMl)} / ${formatThousands(d.waterGoalMl!)} ml · ${d.waterGoalNote}',
-              progress: d.waterGoalMl == null ? null : d.waterProgress,
-              progressLabel: 'Water progress',
-              trailing: AppIconButton(
-                icon: LucideIcons.plus,
-                label: 'Add $kWaterStepMl ml',
-                onCard: true,
-                onPressed: () => _addWater(context, ref),
-              ),
-            ),
-            const SectionTitle('Movement'),
-            _HabitCard(
-              icon: LucideIcons.activity,
-              title: 'Steps',
-              subtitle: d.stepGoal > 0
-                  ? '${formatThousands(d.steps)} / ${formatThousands(d.stepGoal)} steps · ${d.stepGoalNote}'
-                  : '${formatThousands(d.steps)} steps logged · No daily goal set.',
-              trailing: AppIconButton(
-                icon: LucideIcons.plus,
-                label: 'Log steps',
-                onCard: true,
-                onPressed: () => _logSteps(context, ref),
-              ),
-              progress: d.stepGoal > 0 ? d.stepProgress : null,
-              progressLabel: 'Step progress',
-            ),
-            const SizedBox(height: AppSpace.cardGap),
-            _HabitCard(
-              icon: LucideIcons.heartPulse,
-              title: 'Movement',
-              subtitle: d.exerciseMinutes > 0
-                  ? '${d.exerciseMinutes} min logged today'
-                  : 'No activity logged today',
-              trailing: GhostButton(
-                label: 'Log activity',
-                compact: true,
-                onPressed: () => _logActivity(context, ref),
-              ),
-            ),
-            const SizedBox(height: AppSpace.cardGap),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const CardTag(
-                    icon: LucideIcons.lightbulb,
-                    label: 'A note for today',
-                  ),
-                  Text(
-                    d.dailyTip,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          ],
+          data: (value) {
+            if (!fastingDay) _scheduleGoalCelebration(value);
+            return wellnessContent(
+              context,
+              value,
+              weekDays: week.valueOrNull ?? const <WellnessDay>[],
+              weekLoading: week.isLoading,
+              onOpenDay: _openDaySheet,
+              onAddWater: _addWater,
+              onLogSteps: _logSteps,
+              onLogActivity: _logActivity,
+              onOpenWater: _openWaterSheet,
+              onOpenSteps: _openStepsSheet,
+              onOpenMovement: _openMovementSheet,
+              onSaveCheckIn: _saveCheckIn,
+              onSaveSleep: _saveSleep,
+              onOpenSleep: _openSleepSheet,
+              fastingDay: fastingDay,
+              fastingAvailable: fastingAvailable,
+              fastingDates: fastingDates,
+              fastingWaterBuckets: fastingWaterBuckets,
+              onFastingChanged: userId == null
+                  ? null
+                  : (value) => _setFastingDay(userId, todayKey, value),
+            );
+          },
         ),
       ),
     );
   }
-}
 
-class _TodayProgressCard extends StatelessWidget {
-  const _TodayProgressCard({required this.day});
-
-  final WellnessDay day;
-
-  @override
-  Widget build(BuildContext context) {
-    final int score = day.habitScore;
-    final TextTheme text = Theme.of(context).textTheme;
-    final c = context.colors;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Today’s progress', style: text.titleLarge),
-          const SizedBox(height: AppSpace.xs),
-          Text('Habit score $score%', style: text.headlineSmall),
-          const SizedBox(height: AppSpace.md),
-          ProgressBar(
-            value: score / 100,
-            semanticLabel: 'Habit score progress: $score percent',
-          ),
-          const SizedBox(height: AppSpace.lg),
-          Text(day.nextStep, style: text.bodyMedium),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            'Based on habits you log here; it is not a health assessment.',
-            style: text.bodySmall?.copyWith(color: c.muted),
-          ),
-        ],
-      ),
-    );
-  }
+  List<Widget> _skeleton() => [
+    const SkeletonCard(height: AppSize.habitRing + AppSpace.huge),
+    const SizedBox(height: AppSpace.cardGap),
+    BentoGrid(
+      children: [
+        for (int index = 0; index < 4; index++)
+          const BentoTile(child: SkeletonCard(height: AppSize.tile)),
+      ],
+    ),
+  ];
 }
 
 String _dayLabel(String? value) {
@@ -254,89 +349,7 @@ String _dayLabel(String? value) {
   return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
 }
 
-class _HabitCard extends StatelessWidget {
-  const _HabitCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-    this.progress,
-    this.progressLabel,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? trailing;
-  final double? progress;
-  final String? progressLabel;
-
-  /// Above this text scale the trailing control moves under the text so a
-  /// wide "Log walk" never squeezes the title at 320 dp.
-  static const double _stackScale = 1.4;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final TextTheme text = Theme.of(context).textTheme;
-    final bool stack =
-        trailing != null &&
-        MediaQuery.textScalerOf(context).scale(AppType.bodySize) >
-            AppType.bodySize * _stackScale;
-
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              IconTile(icon: icon),
-              const SizedBox(width: AppSpace.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: text.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: text.bodySmall?.copyWith(color: c.muted),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null && !stack) ...[
-                const SizedBox(width: AppSpace.lg),
-                trailing!,
-              ],
-            ],
-          ),
-          if (stack) ...[
-            const SizedBox(height: AppSpace.cardGap),
-            Align(alignment: Alignment.centerRight, child: trailing),
-          ],
-          if (progress != null) ...[
-            const SizedBox(height: AppSpace.cardGap),
-            ProgressBar(value: progress!, semanticLabel: progressLabel),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// 4120 → "4,120". No locale package in the approved list, so a plain
-/// comma separator as in the mockup.
-String formatThousands(int n) {
-  final String digits = n.abs().toString();
-  final StringBuffer out = StringBuffer();
-  for (int i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
-    out.write(digits[i]);
-  }
-  return n < 0 ? '-$out' : out.toString();
-}
+String _formatLocalDay(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-'
+    '${value.month.toString().padLeft(2, '0')}-'
+    '${value.day.toString().padLeft(2, '0')}';

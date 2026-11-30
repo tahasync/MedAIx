@@ -29,40 +29,40 @@ String _hex(Color c) =>
 void main() {
   group('palette drift guard', () {
     const Map<String, String> dark = <String, String>{
-      'background': '#0E1726',
-      'surface': '#1E293B',
-      'surface2': '#273449',
-      'surfaceModal': '#334155',
-      'primary': '#A8B0D5',
-      'onPrimary': '#0E1726',
-      'text': '#F1F5F9',
-      'muted': '#A3B1C6',
-      'ai': '#BDA7FF',
-      'aiFill': '#9333EA',
+      'background': '#0E0D15',
+      'surface': '#1E1D2B',
+      'surface2': '#2A293C',
+      'surfaceModal': '#353449',
+      'primary': '#B4BDEE',
+      'onPrimary': '#0E0D15',
+      'text': '#F1EEF4',
+      'muted': '#B2AEC3',
+      'ai': '#E6B8DC',
+      'aiFill': '#9B4A8B',
       'onAiFill': '#FFFFFF',
-      'ok': '#34D399',
-      'warn': '#FBBF24',
-      'error': '#F87171',
-      'hairline': '#334155',
-      'outlineStrong': '#8A99AE',
+      'ok': '#6FCFAE',
+      'warn': '#E7B65C',
+      'error': '#F58C9A',
+      'hairline': '#383750',
+      'outlineStrong': '#8E8AA6',
     };
     const Map<String, String> light = <String, String>{
-      'background': '#F8FAFC',
-      'surface': '#FFFFFF',
-      'surface2': '#E8EDF4',
+      'background': '#EFEAEB',
+      'surface': '#FCFAFA',
+      'surface2': '#E4DEE2',
       'surfaceModal': '#FFFFFF',
       'primary': '#182346',
       'onPrimary': '#FFFFFF',
-      'text': '#0F172A',
-      'muted': '#475569',
-      'ai': '#6D45E8',
-      'aiFill': '#6D45E8',
+      'text': '#15131C',
+      'muted': '#5B566A',
+      'ai': '#7E3B70',
+      'aiFill': '#7E3B70',
       'onAiFill': '#FFFFFF',
-      'ok': '#047857',
-      'warn': '#92400E',
-      'error': '#B91C1C',
-      'hairline': '#E2E8F0',
-      'outlineStrong': '#64748B',
+      'ok': '#17694F',
+      'warn': '#7F5200',
+      'error': '#A8243B',
+      'hairline': '#DDD6DB',
+      'outlineStrong': '#767084',
     };
 
     Map<String, Color> tokens(AppColors c) => <String, Color>{
@@ -105,6 +105,11 @@ void main() {
       expect(_hex(Brand.slate), '#7C83AD');
       expect(_hex(Brand.mauve), '#BFA9BA');
     });
+
+    test('automated action glow uses the plum fill', () {
+      expect(AppColors.dark.aiGlow.toARGB32(), 0x409B4A8B);
+      expect(AppColors.light.aiGlow.toARGB32(), 0x409B4A8B);
+    });
   });
 
   group('contrast', () {
@@ -136,52 +141,60 @@ void main() {
           );
         }
       });
-
-      // Status colours on surface2 only ever back an icon next to text in
-      // `text` colour (StatusLabel), so they are held to the 3:1 graphics
-      // threshold. Status text is never set directly on surface2.
-      test('$name theme status icons on surface2 are ≥ 3:1', () {
-        for (final (label, fg) in <(String, Color)>[
-          ('ok', c.ok),
-          ('warn', c.warn),
-          ('error', c.error),
-        ]) {
-          final double ratio = _contrast(fg, c.surface2);
-          expect(
-            ratio,
-            greaterThanOrEqualTo(3.0),
-            reason: '$label on surface2 is ${ratio.toStringAsFixed(2)}:1',
-          );
-        }
-      });
     }
 
     test('all text roles clear each surface layer', () {
       for (final AppColors c in <AppColors>[AppColors.light, AppColors.dark]) {
-        final surfaces = <Color>[
-          c.background,
-          c.surface,
-          c.surface2,
-          c.surfaceModal,
-        ];
-        final textRoles = <Color>[c.text, c.muted, c.ai, c.primary];
-        for (int role = 0; role < textRoles.length; role++) {
-          for (int surface = 0; surface < surfaces.length; surface++) {
+        final Map<String, Color> surfaces = <String, Color>{
+          'background': c.background,
+          'surface': c.surface,
+          'surface2': c.surface2,
+          'surfaceModal': c.surfaceModal,
+        };
+        final Map<String, Color> textRoles = <String, Color>{
+          'text': c.text,
+          'muted': c.muted,
+          'primary': c.primary,
+          'ok': c.ok,
+          'warn': c.warn,
+          'error': c.error,
+          'ai': c.ai,
+        };
+        for (final MapEntry<String, Color> role in textRoles.entries) {
+          for (final MapEntry<String, Color> surface in surfaces.entries) {
+            final double ratio = _contrast(role.value, surface.value);
             expect(
-              _contrast(textRoles[role], surfaces[surface]),
+              ratio,
               greaterThanOrEqualTo(4.5),
+              reason:
+                  '${c.isDark ? 'dark' : 'light'} ${role.key} on ${surface.key} is ${ratio.toStringAsFixed(2)}:1',
             );
           }
         }
-        for (final Color statusColor in <Color>[c.ok, c.warn, c.error]) {
-          for (final Color surface in surfaces) {
-            expect(_contrast(statusColor, surface), greaterThanOrEqualTo(3));
-          }
+        for (final MapEntry<String, Color> surface in surfaces.entries) {
+          final double ratio = _contrast(c.outlineStrong, surface.value);
+          expect(
+            ratio,
+            greaterThanOrEqualTo(3),
+            reason:
+                '${c.isDark ? 'dark' : 'light'} outlineStrong on ${surface.key} is ${ratio.toStringAsFixed(2)}:1',
+          );
         }
         expect(_contrast(c.onPrimary, c.primary), greaterThanOrEqualTo(4.5));
         expect(_contrast(c.onAiFill, c.aiFill), greaterThanOrEqualTo(4.5));
-        expect(_contrast(c.outlineStrong, c.surface), greaterThanOrEqualTo(3));
-        expect(_contrast(c.ai, c.surface), greaterThanOrEqualTo(3));
+        for (final MapEntry<String, Color> role in <MapEntry<String, Color>>[
+          MapEntry<String, Color>('ai', c.ai),
+          MapEntry<String, Color>('text', c.text),
+          MapEntry<String, Color>('muted', c.muted),
+        ]) {
+          final double ratio = _contrast(role.value, c.aiTint);
+          expect(
+            ratio,
+            greaterThanOrEqualTo(4.5),
+            reason:
+                '${c.isDark ? 'dark' : 'light'} ${role.key} on aiTint is ${ratio.toStringAsFixed(2)}:1',
+          );
+        }
       }
     });
   });

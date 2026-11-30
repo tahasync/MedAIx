@@ -16,9 +16,22 @@ void main() {
     expect(galleryRoutesForBuild(debugBuild: true), hasLength(1));
   });
 
-  test('this build is Sprint 5: trends and wellness on, later epics off', () {
+  test('this build stays within the Sprint 6 semester gate', () {
     const FeatureFlags f = FeatureFlags(kBuildSprint);
-    expect(kBuildSprint, 5);
+    expect(kBuildSprint, inInclusiveRange(5, 6));
+    expect(f.trends, isTrue);
+    expect(f.wellness, isTrue);
+    expect(f.meds, isFalse);
+    expect(f.scan, isFalse);
+    expect(f.doctorMatch, isFalse);
+    expect(f.share, isFalse);
+    expect(f.doctorPortal, isFalse);
+    expect(f.reminders, isFalse);
+    expect(f.dataExport, isFalse);
+  });
+
+  test('Sprint 6 keeps later epics off', () {
+    const FeatureFlags f = FeatureFlags(6);
     expect(f.trends, isTrue);
     expect(f.wellness, isTrue);
     expect(f.meds, isFalse);
@@ -41,6 +54,8 @@ void main() {
     expect(const FeatureFlags(13).doctorPortal, isTrue);
     expect(const FeatureFlags(13).reminders, isTrue);
     expect(const FeatureFlags(13).dataExport, isTrue);
+    expect(const FeatureFlags(5).healthConnect, isFalse);
+    expect(const FeatureFlags(5, healthConnect: true).healthConnect, isTrue);
     expect(const FeatureFlags.all().sprint, kAllSprints);
   });
 

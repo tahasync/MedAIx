@@ -13,6 +13,7 @@ import os
 import re
 import threading
 import time as monotonic_time
+import unicodedata
 import warnings
 from collections.abc import Iterator
 from datetime import date, datetime, time, timedelta, timezone
@@ -1038,9 +1039,10 @@ class WellnessLogInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     client_id: str = Field(min_length=1, max_length=80)
-    type: str = Field(pattern=r"^(water|steps|exercise)$")
+    type: str = Field(pattern=r"^(water|steps|exercise|checkin|sleep)$")
     value: StrictInt = Field(gt=0)
     label: str | None = Field(default=None, max_length=40)
+    note: str | None = Field(default=None, max_length=200)
     occurred_at: datetime | None = None
     timezone_offset_minutes: StrictInt = Field(default=0, ge=-840, le=840)
 
@@ -1049,9 +1051,21 @@ class WellnessLogInput(BaseModel):
         self.client_id = self.client_id.strip()
         if not self.client_id:
             raise ValueError("Missing entry id.")
-        maximum = {"water": 2000, "steps": 50000, "exercise": 480}[self.type]
+        maximum = {"water": 2000, "steps": 50000, "exercise": 480,
+                   "checkin": 5, "sleep": 1440}[self.type]
         if self.value > maximum:
             raise ValueError("Entry is above the allowed amount.")
+        if self.type == "checkin" and self.value < 1:
+            raise ValueError("Check-in score is outside the allowed range.")
+        if self.type == "sleep" and self.value < 1:
+            raise ValueError("Sleep duration is outside the allowed range.")
+        if self.type == "checkin" and self.note is not None:
+            self.note = "".join(
+                character for character in self.note
+                if not unicodedata.category(character).startswith("C")
+            ).strip()
+        elif self.note is not None:
+            raise ValueError("Notes are only used for check-ins.")
         if self.type == "exercise":
             self.label = (self.label or "Exercise").strip() or "Exercise"
         elif self.label is not None:
@@ -1064,6 +1078,15 @@ class WellnessLogInput(BaseModel):
             if happened > now + timedelta(days=1) or happened < now - timedelta(days=90):
                 raise ValueError("Entry time is outside the allowed date range.")
         return self
+
+
+class ImportedStepsInput(BaseModel):
+    """One replaceable daily step total imported from Health Connect."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    steps: StrictInt = Field(ge=0, le=100_000)
+    timezone_offset_minutes: StrictInt = Field(ge=-840, le=840)
 
 
 _FLUID_RESTRICTION_TERMS = (
@@ -1164,6 +1187,10 @@ def _wellness_day(
     exercises = [log for log in logs if log.log_type == "exercise"]
     exercise_minutes = int(sum(log.value for log in exercises))
     exercise_label = exercises[-1].label if exercises else None
+    checkins = [log for log in logs if log.log_type == "checkin"]
+    sleeps = [log for log in logs if log.log_type == "sleep"]
+    latest_checkin = checkins[-1] if checkins else None
+    latest_sleep = sleeps[-1] if sleeps else None
     water_goal, water_note, step_goal, step_note = _wellness_goals(user)
     return {
         "date": day.isoformat(),
@@ -1175,6 +1202,10 @@ def _wellness_day(
         "step_goal_note": step_note,
         "exercise_label": exercise_label,
         "exercise_minutes": exercise_minutes,
+        "checkin": None if latest_checkin is None else {
+            "score": int(latest_checkin.value), "note": latest_checkin.note,
+        },
+        "sleep_minutes": int(latest_sleep.value) if latest_sleep else None,
         "daily_tip": _wellness_tip(
             water_ml=water_ml,
             water_goal_ml=water_goal,
@@ -1204,6 +1235,44 @@ def read_wellness_log(
         day=selected_day,
         timezone_offset_minutes=timezone_offset_minutes,
     )
+
+
+@app.get("/wellness/week")
+def read_wellness_week(
+    request: Request,
+    user: CurrentUser,
+    db: DbSession,
+    end: date | None = None,
+    timezone_offset_minutes: int = 0,
+) -> dict[str, object]:
+    """Return seven account-scoped daily summaries ending on the selected day."""
+    _check_rate_limit(
+        request, user, scope="wellness-minute", capacity=60, period=60
+    )
+    today = utc_now().date()
+    selected_end = end or today
+    selected_start = selected_end - timedelta(days=6)
+    if (
+        timezone_offset_minutes < -840
+        or timezone_offset_minutes > 840
+        or selected_end > today + timedelta(days=1)
+        or selected_start < today - timedelta(days=90)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Choose a valid week in the allowed window.",
+        )
+    return {
+        "days": [
+            _wellness_day(
+                db,
+                user,
+                day=selected_start + timedelta(days=index),
+                timezone_offset_minutes=timezone_offset_minutes,
+            )
+            for index in range(7)
+        ]
+    }
 
 
 @app.post("/wellness/log")
@@ -1243,7 +1312,8 @@ def create_wellness_log(
             time.min,
         ) - timedelta(minutes=payload.timezone_offset_minutes)
         local_end = local_start + timedelta(days=1)
-        daily_cap = {"water": 6000, "steps": 100000, "exercise": 480}[payload.type]
+        daily_cap = {"water": 6000, "steps": 100000, "exercise": 480,
+                     "checkin": 5, "sleep": 1440}[payload.type]
         current_total = (
             db.query(func.coalesce(func.sum(WellnessLog.value), 0))
             .filter(
@@ -1254,7 +1324,7 @@ def create_wellness_log(
             )
             .scalar()
         )
-        if int(current_total or 0) + payload.value > daily_cap:
+        if payload.type in {"water", "steps", "exercise"} and int(current_total or 0) + payload.value > daily_cap:
             raise HTTPException(
                 status_code=422,
                 detail="That entry would exceed the daily tracking limit.",
@@ -1273,6 +1343,7 @@ def create_wellness_log(
             value=payload.value,
             target=target,
             label=payload.label,
+            note=payload.note,
             client_id=payload.client_id,
             logged_at=happened,
         )
@@ -1287,6 +1358,162 @@ def create_wellness_log(
         user,
         day=local_day,
         timezone_offset_minutes=payload.timezone_offset_minutes,
+    )
+
+
+@app.put("/wellness/imported-steps/{day}")
+def replace_imported_steps(
+    request: Request,
+    day: date,
+    payload: ImportedStepsInput,
+    user: CurrentUser,
+    db: DbSession,
+) -> dict[str, object]:
+    """Replace the caller's imported daily total without accumulating it."""
+    _check_rate_limit(
+        request, user, scope="wellness-minute", capacity=60, period=60
+    )
+    today = utc_now().date()
+    if day > today + timedelta(days=1) or day < today - timedelta(days=90):
+        raise HTTPException(status_code=422, detail="Choose a valid wellness day.")
+
+    client_id = f"hc-steps-{day.isoformat()}"
+    local_start = datetime.combine(day, time.min) - timedelta(
+        minutes=payload.timezone_offset_minutes
+    )
+    local_end = local_start + timedelta(days=1)
+    existing = (
+        db.query(WellnessLog)
+        .filter(
+            WellnessLog.user_id == user.id,
+            WellnessLog.client_id == client_id,
+        )
+        .one_or_none()
+    )
+    if existing is not None and existing.log_type != "steps":
+        raise HTTPException(status_code=409, detail="Imported steps could not be updated.")
+
+    if payload.steps == 0:
+        if existing is not None:
+            db.delete(existing)
+            db.commit()
+    else:
+        current_total = int(
+            db.query(func.coalesce(func.sum(WellnessLog.value), 0))
+            .filter(
+                WellnessLog.user_id == user.id,
+                WellnessLog.log_type == "steps",
+                WellnessLog.logged_at >= local_start,
+                WellnessLog.logged_at < local_end,
+            )
+            .scalar()
+        )
+        existing_value = (
+            existing.value
+            if existing is not None
+            and local_start <= existing.logged_at < local_end
+            else 0
+        )
+        if current_total - existing_value + payload.steps > 100_000:
+            raise HTTPException(
+                status_code=422,
+                detail="That total would exceed the daily tracking limit.",
+            )
+        water_goal, _, step_goal, _ = _wellness_goals(user)
+        logged_at = local_start + timedelta(hours=12)
+        if existing is None:
+            existing = WellnessLog(
+                user_id=user.id,
+                log_type="steps",
+                value=payload.steps,
+                target=step_goal,
+                label=None,
+                note=None,
+                client_id=client_id,
+                logged_at=logged_at,
+            )
+            db.add(existing)
+        else:
+            existing.value = payload.steps
+            existing.target = step_goal
+            existing.logged_at = logged_at
+        db.commit()
+
+    return _wellness_day(
+        db,
+        user,
+        day=day,
+        timezone_offset_minutes=payload.timezone_offset_minutes,
+    )
+
+
+@app.delete("/wellness/imported-steps")
+def delete_imported_steps(
+    request: Request,
+    user: CurrentUser,
+    db: DbSession,
+) -> dict[str, object]:
+    """Delete only the caller's replaceable Health Connect step entries."""
+    _check_rate_limit(
+        request, user, scope="wellness-minute", capacity=60, period=60
+    )
+    count = (
+        db.query(WellnessLog)
+        .filter(
+            WellnessLog.user_id == user.id,
+            WellnessLog.client_id.like("hc-steps-%"),
+        )
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return {"deleted": True, "count": count}
+
+
+@app.delete("/wellness/log/{client_id}")
+def delete_wellness_log(
+    request: Request,
+    client_id: str,
+    user: CurrentUser,
+    db: DbSession,
+    timezone_offset_minutes: int = 0,
+) -> dict[str, object]:
+    """Remove one of the caller's entries and return that local day's totals."""
+    _check_rate_limit(
+        request, user, scope="wellness-minute", capacity=60, period=60
+    )
+    if (
+        not client_id
+        or len(client_id) > 80
+        or timezone_offset_minutes < -840
+        or timezone_offset_minutes > 840
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Check the wellness entry and try again.",
+        )
+    entry = (
+        db.query(WellnessLog)
+        .filter(
+            WellnessLog.user_id == user.id,
+            WellnessLog.client_id == client_id,
+        )
+        .one_or_none()
+    )
+    if entry is None:
+        raise HTTPException(
+            status_code=404,
+            detail="That wellness entry could not be found.",
+        )
+    local_day = (
+        entry.logged_at + timedelta(minutes=timezone_offset_minutes)
+    ).date()
+    db.delete(entry)
+    db.commit()
+    return _wellness_day(
+        db,
+        user,
+        day=local_day,
+        timezone_offset_minutes=timezone_offset_minutes,
     )
 
 

@@ -15,6 +15,7 @@ class GalleryScreen extends StatelessWidget {
   const GalleryScreen({super.key});
 
   static const List<_Section> _sections = <_Section>[
+    _Section('Color tokens', _colorTokensSection),
     _Section('Type and brand', _typeSection),
     _Section('Buttons', _buttonsSection),
     _Section('Chips and status', _chipsSection),
@@ -148,6 +149,61 @@ class _ThemedPanel extends StatelessWidget {
 }
 
 Widget _gap([double height = AppSpace.lg]) => SizedBox(height: height);
+
+Widget _colorTokensSection(BuildContext context) {
+  final c = context.colors;
+  final List<(String, Color)> tokens = [
+    ('background', c.background),
+    ('surface', c.surface),
+    ('surface2', c.surface2),
+    ('surfaceModal', c.surfaceModal),
+    ('primary', c.primary),
+    ('onPrimary', c.onPrimary),
+    ('text', c.text),
+    ('muted', c.muted),
+    ('ok', c.ok),
+    ('warn', c.warn),
+    ('error', c.error),
+    ('hairline', c.hairline),
+    ('outlineStrong', c.outlineStrong),
+    ('ai', c.ai),
+    ('aiFill', c.aiFill),
+    ('onAiFill', c.onAiFill),
+    ('aiTint', c.aiTint),
+    ('aiGlow', c.aiGlow),
+    ('warnTint', c.warnTint),
+    ('viewfinder', c.viewfinder),
+    ('onViewfinder', c.onViewfinder),
+    ('scanFrame', c.scanFrame),
+    ('qrInk', c.qrInk),
+    ('qrPaper', c.qrPaper),
+  ];
+  return Wrap(
+    spacing: AppSpace.sm,
+    runSpacing: AppSpace.sm,
+    children: [
+      for (final (name, color) in tokens)
+        SizedBox(
+          width: 112,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                height: 34,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: AppRadius.chipAll,
+                  border: Border.all(color: c.outlineStrong),
+                ),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              Text(name, style: Theme.of(context).textTheme.labelSmall),
+            ],
+          ),
+        ),
+    ],
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Sections

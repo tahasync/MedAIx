@@ -155,8 +155,10 @@ abstract final class ProfileValidation {
   }
 
   static bool passwordLongEnough(String raw) => raw.length >= minPasswordLength;
-  static bool passwordHasUppercase(String raw) => RegExp(r'[A-Z]').hasMatch(raw);
-  static bool passwordHasLowercase(String raw) => RegExp(r'[a-z]').hasMatch(raw);
+  static bool passwordHasUppercase(String raw) =>
+      RegExp(r'[A-Z]').hasMatch(raw);
+  static bool passwordHasLowercase(String raw) =>
+      RegExp(r'[a-z]').hasMatch(raw);
   static bool passwordHasNumber(String raw) => RegExp(r'[0-9]').hasMatch(raw);
 
   /// Firebase's enforced policy: 10+ characters, upper/lowercase and a number.

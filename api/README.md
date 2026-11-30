@@ -34,6 +34,8 @@ All routes except `/health` need `Authorization: Bearer <Firebase ID token>`.
 | DELETE | `/account` | Requires recent Firebase authentication (five minutes); deletes this user's API rows before the client removes the Firebase sign-in |
 | GET | `/risk-trends` | Lab values parsed from every report, grouped per marker, with rule-based alerts |
 | GET/POST | `/wellness/log` | Read daily totals or add an idempotent, account-scoped wellness entry |
+| GET | `/wellness/week` | Seven account-scoped daily summaries, oldest first; accepts `end` and `timezone_offset_minutes` |
+| DELETE | `/wellness/log/{client_id}` | Deletes one of the caller's entries and returns that local day's refreshed totals |
 
 ### `/profile` fields (Sprint 3 questionnaire)
 
@@ -202,7 +204,13 @@ uv sync --dev
 
 Before starting the API, configure the pooled Neon `DATABASE_URL` and
 `FIREBASE_PROJECT_ID` in `api/.env` or the repo-root `.env.local`. On Windows,
-`api.bat` verifies the configured database is PostgreSQL before starting.
+`api.bat` uses the locked `uv` environment, verifies PostgreSQL reachability,
+and binds to `0.0.0.0:8000` so the Android emulator can reach the host at
+`http://10.0.2.2:8000`. Set `MEDAIX_API_PORT` to use a different port.
+
+For local UI smoke tests that must not contact Neon, set
+`MEDAIX_LOCAL_TEST=1` before running `api.bat`. That mode selects an isolated
+temporary SQLite database and removes it when the server exits.
 
 ### OCR language data
 
@@ -241,6 +249,13 @@ uv run uvicorn main:app --reload --port 8000
 - Swagger docs: <http://localhost:8000/docs>
 
 ## Test
+
+If uv cannot write to its default user cache, set a project-local cache in
+PowerShell before running setup or tests. `.uv-cache` is ignored by Git.
+
+```powershell
+$env:UV_CACHE_DIR = "$PWD\.uv-cache"
+```
 
 ```bash
 uv run pytest -v

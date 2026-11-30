@@ -1,6 +1,24 @@
 /// Daily habits: water, steps, exercise, and the habit score shown on Home.
 library;
 
+class WellnessCheckIn {
+  const WellnessCheckIn({required this.score, this.note});
+
+  factory WellnessCheckIn.fromJson(Map<String, dynamic> json) =>
+      WellnessCheckIn(
+        score: (json['score'] as num).toInt(),
+        note: json['note'] as String?,
+      );
+
+  final int score;
+  final String? note;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'score': score,
+    'note': note,
+  };
+}
+
 class WellnessDay {
   factory WellnessDay.fromJson(Map<String, dynamic> json) => WellnessDay(
     waterMl: (json['water_ml'] as num?)?.toInt() ?? 0,
@@ -17,6 +35,10 @@ class WellnessDay {
     date: json['date'] as String?,
     pendingSyncCount: (json['pending_sync_count'] as num?)?.toInt() ?? 0,
     isOffline: json['is_offline'] as bool? ?? false,
+    checkIn: json['checkin'] is Map<String, dynamic>
+        ? WellnessCheckIn.fromJson(json['checkin'] as Map<String, dynamic>)
+        : null,
+    sleepMinutes: (json['sleep_minutes'] as num?)?.toInt(),
   );
   const WellnessDay({
     required this.waterMl,
@@ -31,6 +53,8 @@ class WellnessDay {
     this.date,
     this.pendingSyncCount = 0,
     this.isOffline = false,
+    this.checkIn,
+    this.sleepMinutes,
   });
 
   final int waterMl;
@@ -51,6 +75,8 @@ class WellnessDay {
   final String? date;
   final int pendingSyncCount;
   final bool isOffline;
+  final WellnessCheckIn? checkIn;
+  final int? sleepMinutes;
 
   double get waterProgress =>
       waterGoalMl == null || waterGoalMl == 0 ? 0 : waterMl / waterGoalMl!;
@@ -95,6 +121,10 @@ class WellnessDay {
     String? date,
     int? pendingSyncCount,
     bool? isOffline,
+    WellnessCheckIn? checkIn,
+    bool clearCheckIn = false,
+    int? sleepMinutes,
+    bool clearSleepMinutes = false,
   }) {
     return WellnessDay(
       waterMl: waterMl ?? this.waterMl,
@@ -109,6 +139,10 @@ class WellnessDay {
       date: date ?? this.date,
       pendingSyncCount: pendingSyncCount ?? this.pendingSyncCount,
       isOffline: isOffline ?? this.isOffline,
+      checkIn: clearCheckIn ? null : checkIn ?? this.checkIn,
+      sleepMinutes: clearSleepMinutes
+          ? null
+          : sleepMinutes ?? this.sleepMinutes,
     );
   }
 
@@ -125,17 +159,30 @@ class WellnessDay {
     'date': date,
     'pending_sync_count': pendingSyncCount,
     'is_offline': isOffline,
+    'checkin': checkIn?.toJson(),
+    'sleep_minutes': sleepMinutes,
   };
 }
 
 abstract class WellnessRepository {
   Future<WellnessDay> today();
 
+  /// Reads seven day summaries ending on the supplied local calendar day.
+  Future<List<WellnessDay>> week({DateTime? end});
+
   Future<WellnessDay> addWater(int ml);
 
   Future<WellnessDay> addSteps(int steps);
 
   Future<WellnessDay> logExercise(String label, {int minutes = 10});
+
+  Future<WellnessDay> saveCheckIn(int score, {String? note});
+
+  Future<WellnessDay> saveSleep(int minutes);
+
+  /// Reverts the most recent log while its five-second undo action is active.
+  /// Returns null when the entry has synced but cannot be reached right now.
+  Future<WellnessDay?> undoLastEntry();
 
   /// Removes this account's offline wellness data after a profile deletion.
   Future<void> clearLocal();

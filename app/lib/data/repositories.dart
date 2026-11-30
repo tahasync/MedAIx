@@ -21,6 +21,7 @@ import '../features/reports/data/reports_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/share/data/share_repository.dart';
 import '../features/wellness/data/api_wellness_repository.dart';
+import '../features/wellness/data/fasting_store.dart';
 import '../features/wellness/data/wellness_repository.dart';
 import 'api/api_client.dart';
 import 'api/api_insights_repository.dart';
@@ -72,11 +73,20 @@ final medsRepositoryProvider = Provider<MedsRepository>(
 );
 
 final wellnessRepositoryProvider = Provider<WellnessRepository>((ref) {
-  if (kUseFakeData) return FakeWellnessRepository();
   final AuthSession? session = ref.watch(authControllerProvider);
+  if (kUseFakeData) {
+    final String userId = session?.userId ?? 'signed-out';
+    final FastingStore fastingStore = FastingStore(userId);
+    return FakeWellnessRepository(
+      userId: userId,
+      fastingStore: fastingStore,
+      clearFasting: fastingStore.clear,
+    );
+  }
   return ApiWellnessRepository(
     ref.watch(apiClientProvider),
     userId: session?.userId ?? 'signed-out',
+    fastingStore: FastingStore(session?.userId ?? 'signed-out'),
   );
 });
 
