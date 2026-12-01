@@ -189,8 +189,8 @@ jobs:
               )
           PY
           flutter build apk --release \
-            --dart-define=MEDAIX_SPRINT=5 \
-            --dart-define=MEDAIX_HEALTH_CONNECT=${{ inputs.health_connect || false }} \
+            --dart-define=MEDAIX_SPRINT=6 \
+            --dart-define=MEDAIX_HEALTH_CONNECT=${{ inputs.health_connect || startsWith(github.ref, 'refs/tags/') }} \
             --dart-define-from-file="$DEFINE_FILE"
 
       - name: Verify APK identity and signing state

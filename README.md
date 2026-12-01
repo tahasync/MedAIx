@@ -1,19 +1,19 @@
 # MedAIx
 
-MedAIx helps patients review photographed lab reports. The current Sprint 5
+MedAIx helps patients review photographed lab reports. The current Sprint 6
 release connects report upload and OCR, SciSpaCy-backed biomedical parsing with glossary-controlled plain-language
 simplification, Firebase sign-in, Neon-backed profile storage, numeric risk trends, and
 condition-aware wellness logging in one account-scoped flow. Later roadmap
 features such as medication safety, medicine scanning, doctor matching, and QR
 sharing are not part of this release.
 
-> **Current milestone: Sprint 5 (Wk 9–10) — Integration Pass 1.** See
+> **Current milestone: Sprint 6 (Wk 11–12) — Bug Fixing and Advisor Feedback.** See
 > [`docs/roadmap.md`](docs/roadmap.md) for scope, checks, and limitations.
 >
-> **Android version:** `0.2.0+11` — local release tag `v0.2.0`.
-> This release adds English-only report OCR, backend processing improvements,
-> Wellness experience updates, and optional Health Connect step import. See
-> [`release-notes/v0.2.0.md`](release-notes/v0.2.0.md) and
+> **Android version:** `0.2.1+12` — local release tag `v0.2.1`.
+> This release keeps the Sprint 6 gate and enables the optional Health Connect
+> step import in release builds. See
+> [`release-notes/v0.2.1.md`](release-notes/v0.2.1.md) and
 > [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Live
@@ -56,7 +56,7 @@ Zero paid infrastructure.
 └── .github/workflows/
     ├── api-deploy.yml   on api/** or render.yaml — tests, main-only Render deploy, then health check
     ├── app-build.yml    on app/** on main or v* tags — tests and signs APKs; tags publish releases
-    ├── app-build-sprint.yml — validates app/** and builds the Sprint 5 debug APK artifact
+    ├── app-build-sprint.yml — validates app/** and builds the Sprint 6 debug APK artifact
     └── keep-alive.yml   cron */10  — keeps the free instance awake
 ```
 
@@ -115,7 +115,7 @@ Requires Flutter.
 cd app
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://localhost:8000 \
-  --dart-define=MEDAIX_SPRINT=5
+  --dart-define=MEDAIX_SPRINT=6
 ```
 
 On Windows, `emulator.bat` starts the `Pixel_9` AVD with host GPU by default

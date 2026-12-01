@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1 — 2026-12-01
+
+- Keep the Sprint 6 build gate and include optional Health Connect step import
+  in signed release builds. The feature still requires the user's permission.
+- Upgrade GitHub Actions dependencies to Node 24 compatible releases.
+
+See [`release-notes/v0.2.1.md`](release-notes/v0.2.1.md) for the user-facing
+release notes.
+
 ## 0.2.0 — 2026-12-01
 
 - Restrict report OCR to English across the app and API; remove other OCR

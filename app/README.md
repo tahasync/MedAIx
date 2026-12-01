@@ -1,6 +1,6 @@
 # MedAIx — Flutter client
 
-The Flutter client for MedAIx. The current integration baseline is Sprint 5.
+The Flutter client for MedAIx. The current integration baseline is Sprint 6.
 
 - **Sprint 1:** camera capture with an explained runtime permission, report
   file selection, English-only OCR progress, results, and recovery states,
@@ -14,7 +14,7 @@ The Flutter client for MedAIx. The current integration baseline is Sprint 5.
   retry-safe report upload, profile-aware refresh, and data-deletion cleanup
   across server and local caches.
 - **UI foundation:** a flat, token-driven five-tab design system with Home,
-  Reports, Wellness and More enabled in the Sprint 5 build. Medicines, sharing,
+  Reports, Wellness and More enabled in the Sprint 6 build. Medicines, sharing,
   doctor matching and reminders remain gated until their roadmap sprints.
 
 See the [root README](../README.md) for the full stack and deployment notes,
@@ -58,7 +58,7 @@ Or at production:
 
 ```bash
 flutter run --dart-define=API_BASE_URL=https://medaix.onrender.com \
-  --dart-define=MEDAIX_SPRINT=5
+  --dart-define=MEDAIX_SPRINT=6
 ```
 
 `API_BASE_URL` defaults to `http://localhost:8000`, so it is only needed when
@@ -72,12 +72,15 @@ pointing at localhost.
 | Flag | Default | Purpose |
 | --- | --- | --- |
 | `API_BASE_URL` | `http://localhost:8000` | API root |
-| `MEDAIX_SPRINT` | `5` | Sprint this build represents; tabs, tiles, settings rows and routes from later sprints are hidden (`13` shows everything for a demo) |
+| `MEDAIX_SPRINT` | `6` | Sprint this build represents; tabs, tiles, settings rows and routes from later sprints are hidden (`13` shows everything for a demo) |
 | `MEDAIX_HEALTH_CONNECT` | `false` | Enable optional Health Connect daily step import for a test build |
 | `MEDAIX_FAKE_DATA` | `false` | Use in-memory fakes for reports and profile too (no backend needed) |
 | `API_HEALTH_TIMEOUT` | `30` | Seconds to wait for one health probe |
 | `API_HEALTH_ATTEMPTS` | `3` | Retries before reporting unreachable |
 | `API_UPLOAD_ATTEMPTS` | `3` | Retries for upload / simplify / list calls |
+
+Tag-triggered signed release builds set `MEDAIX_HEALTH_CONNECT=true`; the
+import remains permission-gated on the device.
 
 The timeout is generous because the free Render instance can take ~50s to wake
 from sleep. See `lib/data/api/api_client.dart`.
