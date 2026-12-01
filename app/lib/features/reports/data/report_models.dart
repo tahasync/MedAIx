@@ -6,13 +6,9 @@ import '../../../core/widgets/chips_and_status.dart';
 
 export '../../../core/widgets/chips_and_status.dart' show ValueStatus;
 
-/// OCR mode selected for an upload. Roman Urdu uses the Latin alphabet, so
-/// the backend reads it with the English model; Urdu script uses Urdu plus
-/// English for common lab labels.
+/// OCR language recorded for a report. Uploads are processed in English.
 enum ReportLanguage {
-  english('english', 'English', 'English text'),
-  urdu('urdu', 'Urdu', 'Urdu script + English lab labels'),
-  romanUrdu('roman_urdu', 'Roman Urdu', 'Urdu written with Latin letters');
+  english('english', 'English', 'English text');
 
   const ReportLanguage(this.apiValue, this.label, this.description);
 

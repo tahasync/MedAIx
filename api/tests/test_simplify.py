@@ -11,10 +11,10 @@ import pytest
 import simplify as simplify_module
 
 
-def test_simplifier_loads_the_scipacy_biomedical_pipeline() -> None:
+def test_simplifier_loads_only_the_needed_scipacy_components() -> None:
     assert simplify_module._NLP.meta["name"] == "core_sci_sm"
-    assert "ner" in simplify_module._NLP.pipe_names
     assert "parser" in simplify_module._NLP.pipe_names
+    assert "ner" not in simplify_module._NLP.pipe_names
 
 _TERM_SETS = [
     ("Leukocytes 11.2", "white blood cells (fight infection)", "11.2"),

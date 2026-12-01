@@ -1,5 +1,30 @@
 # On-device privacy notes
 
-The app caches wellness days, pending offline outbox entries, the selected theme, and the onboarding completion flag in unencrypted `SharedPreferences` on the device. Android cloud backup and device transfer are disabled for all app data. Signing out does not remove cached preferences; deleting health data clears account health records and the app's wellness cache.
+## Wellness data
+
+Water, steps, movement, check-in scores, optional check-in notes, and sleep
+duration are stored as account-scoped Wellness data by the API. Check-in notes
+and sleep duration are not part of the habit-score formula. The app does not
+put these details in notifications or diagnostic messages. The current app has
+no Wellness export flow.
+
+Fasting preferences, chosen time windows, and per-day flags are stored on the
+device in `SharedPreferences`; they are not sent to the API. Enabling fasting
+does not use location or calculate times from a calendar. The local health-data
+clear operation removes the Wellness cache and device-only Wellness settings.
+
+Health Connect is optional and disabled by default. When enabled and permitted,
+the app reads daily step totals only while in the foreground, no more often
+than once every five minutes. The aggregate is sent to the authenticated API as
+an imported step entry. Users can disconnect access or delete imported steps;
+deleting health data removes the account's Wellness entries.
+
+## Local storage
+
+The app caches Wellness days, pending offline outbox entries, the selected
+theme, and the onboarding completion flag in unencrypted `SharedPreferences` on
+the device. Android cloud backup and device transfer are disabled for app data.
+Signing out does not remove cached preferences. Deleting health data clears
+account health records and the local Wellness cache and settings.
 
 Do not include report photos or health details in support email.

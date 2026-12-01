@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 — 2026-12-01
+
+- Restrict report OCR to English across the app and API; remove other OCR
+  language data and selection paths.
+- Improve backend report processing by skipping unused entity recognition for
+  structured lab reports and reducing repeated OCR/NLP work.
+- Complete the Wellness W5 gallery and documentation pass, with responsive
+  component states and updated privacy notes.
+- Improve sign-in token refresh handling and report upload recovery.
+- Keep Health Connect step import optional and disabled by default; the Pixel 4
+  check confirmed connection, permission, and local API integration, while a
+  positive step total remains unverified because the device had no steps.
+
+See [`release-notes/v0.2.0.md`](release-notes/v0.2.0.md) for the user-facing
+release notes.
+
 ## 0.1.9 — 2026-12-01
 
 - Refresh the Ink & Paper palette and improve layout, contrast, and responsive

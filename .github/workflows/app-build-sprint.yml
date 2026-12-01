@@ -8,6 +8,11 @@ on:
         type: number
         default: 5
         required: true
+      health_connect:
+        description: Include the opt-in Health Connect step import
+        type: boolean
+        default: false
+        required: false
   pull_request:
     paths:
       - 'app/**'
@@ -67,7 +72,10 @@ jobs:
           python -m json.tool android/app/google-services.json > /dev/null
 
       - name: Build debug APK
-        run: flutter build apk --debug --dart-define=MEDAIX_SPRINT=${{ inputs.sprint || 5 }}
+        run: >-
+          flutter build apk --debug
+          --dart-define=MEDAIX_SPRINT=${{ inputs.sprint || 5 }}
+          --dart-define=MEDAIX_HEALTH_CONNECT=${{ inputs.health_connect || false }}
 
       - name: Verify APK exists
         run: |

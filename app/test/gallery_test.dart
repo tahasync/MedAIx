@@ -8,15 +8,12 @@ import 'support/test_app.dart';
 /// Scrolls the gallery to the end so every section is laid out at least
 /// once. Skeletons animate forever, so `pumpAndSettle` is avoided.
 Future<void> _scrollThrough(WidgetTester tester) async {
-  final Finder list = find.byType(ListView).first;
-  for (int i = 0; i < 120; i++) {
-    await tester.drag(list, const Offset(0, -500));
-    await tester.pump(const Duration(milliseconds: 50));
-    if (find.text('Nav').evaluate().isNotEmpty &&
-        find.byType(FloatingNav).evaluate().isNotEmpty) {
-      break;
-    }
-  }
+  await tester.scrollUntilVisible(
+    find.text('Nav'),
+    500,
+    scrollable: find.byType(Scrollable).first,
+    maxScrolls: 300,
+  );
   await tester.pump(const Duration(milliseconds: 300));
 }
 
@@ -86,6 +83,35 @@ void main() {
     ]) {
       expect(find.text(name), findsNWidgets(2), reason: name);
     }
+  });
+
+  testWidgets('shows Wellness states in both themes using sample content', (
+    tester,
+  ) async {
+    await usePhone(tester);
+    await tester.pumpWidget(testScreen(const GalleryScreen()));
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Wellness states'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 300,
+    );
+
+    expect(find.text('Wellness states'), findsOneWidget);
+    expect(
+      find.text(
+        'If you would like, consider reaching out to someone you trust.',
+      ),
+      findsNWidgets(2),
+    );
+    expect(find.text('Duration only. No target or score.'), findsNWidgets(2));
+    expect(find.text('Connected'), findsNWidgets(2));
+    expect(
+      find.textContaining('No sample data is sent or saved.'),
+      findsNWidgets(2),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('paints each panel with its own theme background', (

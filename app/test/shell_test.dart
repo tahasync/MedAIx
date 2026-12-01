@@ -5,11 +5,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tahasync_medaix/core/router.dart';
 import 'package:tahasync_medaix/core/widgets/widgets.dart';
+import 'package:tahasync_medaix/data/api/api_client.dart';
+import 'package:tahasync_medaix/data/fake/fake_profile_repository.dart';
+import 'package:tahasync_medaix/features/profile/data/profile_repository.dart';
+import 'package:tahasync_medaix/features/reports/data/reports_repository.dart';
 import 'package:tahasync_medaix/theme/app_theme.dart';
 
 import 'support/test_app.dart';
 
 void main() {
+  testWidgets('expired profile session offers sign-in recovery', (
+    tester,
+  ) async {
+    await usePhone(tester);
+    await tester.pumpWidget(
+      testApp(
+        overrides: fakeOverrides(
+          profileRepository: _ExpiredProfileRepository(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Please sign in again'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Couldn’t load your profile'), findsNothing);
+
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
   testWidgets('signed-in app boots into the shell with five tabs', (
     tester,
   ) async {
@@ -107,4 +134,17 @@ void main() {
     final EdgeInsets padding = list.padding!.resolve(TextDirection.ltr);
     expect(padding.bottom, greaterThanOrEqualTo(AppSize.navClearance));
   });
+}
+
+class _ExpiredProfileRepository extends FakeProfileRepository {
+  @override
+  Future<PatientProfile> fetch() async {
+    throw RepositoryException(
+      'Your session has expired. Please sign in again.',
+      cause: ApiException(
+        'Your session has expired. Please sign in again.',
+        statusCode: 401,
+      ),
+    );
+  }
 }

@@ -8,7 +8,7 @@
 # native Python runtime. apt-get packages installed during a native build
 # command do not persist to the runtime container, so `tesseract` is missing at
 # request time and every upload returns 503 "Tesseract is not installed".
-# Baking Tesseract (plus the eng/urd traineddata) and installing PyMuPDF for
+# Baking Tesseract (plus English traineddata) and installing PyMuPDF for
 # text-aware PDF extraction and scanned-page rendering keeps uploads available
 # in the Render runtime image.
 #
@@ -23,13 +23,11 @@ FROM python:3.12-slim
 # System dependencies, installed in a single cleaned layer to stay lean on
 # Render's free tier:
 #   tesseract-ocr        the OCR engine the API shells out to
-#   tesseract-ocr-eng    English traineddata (english + roman_urdu modes)
-#   tesseract-ocr-urd    Urdu traineddata (urdu mode uses urd+eng)
+#   tesseract-ocr-eng    English traineddata (the only supported OCR language)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         tesseract-ocr \
         tesseract-ocr-eng \
-        tesseract-ocr-urd \
     && rm -rf /var/lib/apt/lists/*
 
 # uv — the project's package manager (see pyproject.toml / uv.lock). Pinned so

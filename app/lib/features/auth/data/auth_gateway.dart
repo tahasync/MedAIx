@@ -122,7 +122,11 @@ class FirebaseAuthGateway implements AuthGateway {
   @override
   Stream<AuthSession?> get authStateChanges {
     if (!isConfigured) return const Stream<AuthSession?>.empty();
-    return _auth.userChanges().asyncMap((User? user) async {
+    // API requests keep the current ID token in AuthController. A Firebase
+    // user's ID token is renewed periodically, so listen to token changes as
+    // well as sign-in/sign-out; userChanges() does not guarantee an event for
+    // an automatic token refresh.
+    return _auth.idTokenChanges().asyncMap((User? user) async {
       try {
         _cachedSession = await _sessionFrom(user);
       } on FirebaseAuthException {

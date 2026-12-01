@@ -1,7 +1,7 @@
 > **Status: Sprints 1–5 complete.** Sprint 1 delivered report upload and OCR; Sprint 2 delivered simplification, profile storage, and authentication; Sprint 3 delivered risk/trend analysis; Sprint 4 delivers condition-aware wellness tracking with offline-safe logging; Sprint 5 closes the first cross-feature integration pass. See the sprint sections below for recorded checks and limits.
 # MedAIx — 32-Week Solo Execution Plan (Muhammad Taha Naeem)
 
-> **Status:** Sprints 1–5 complete (see detail below). Current OCR modes: English, Urdu script, and Roman Urdu. The canonical visual spec is the flat mockup [`design/medaix-mockup.html`](../design/medaix-mockup.html), with the rules in [`engineering-guide.md`](engineering-guide.md) §3 and the implemented tokens in [`design-system.md`](design-system.md); later sprint features remain on this plan.
+> **Status:** Sprints 1–5 complete (see detail below). Report OCR currently supports English text only. The canonical visual spec is the flat mockup [`design/medaix-mockup.html`](../design/medaix-mockup.html), with the rules in [`engineering-guide.md`](engineering-guide.md) §3 and the implemented tokens in [`design-system.md`](design-system.md); later sprint features remain on this plan.
 
 > **UI foundation (2026-10-25).** The Flutter UI layer — design tokens, component kit, five-tab shell and every screen in the mockup — was built ahead of schedule against `design/medaix-mockup.html`. Medicines, sharing and doctor match remain on in-memory fakes; risk trends became API-backed in Sprint 3 and wellness in Sprint 4. Screens are **gated by sprint**: `app/lib/core/features.dart` reads `MEDAIX_SPRINT` (default **5**) and hides every tab, tile, settings row and route that belongs to a later sprint. `--dart-define=MEDAIX_SPRINT=13` shows everything for a demo. `app/test/feature_gate_test.dart` pins the current sprint.
 
@@ -84,6 +84,13 @@ CTA labels are action-oriented ("Try again", "View report", "Continue offline") 
 - ✅ Close API contract and cache gaps. Existing report databases gain the nullable upload id and unique per-user index at startup. Profile edits refresh condition-aware trends and wellness goals; health-data deletion clears server and local report, trend, and wellness state. The confirmation now describes the records the API deletes.
 - ✅ Audit the integrated report/profile/trend/wellness screens for their normal, empty, loading, error, success, offline, and applicable permission states. Added regression coverage for retry safety, partial upload success, deletion disclosure, and clearing report history.
 - ✅ Full local regression: `flutter analyze` clean, **242 Flutter tests passed**, **268 API tests passed** (2026-11-01). `flutter build apk --debug` also succeeded. OCR evaluation also covered 138 Train and 122 Test report images; a 12-image manually transcribed Test sample scored 92.9% row-level precision, recall, and F1. These sample metrics are not full-dataset OCR accuracy.
+
+#### Wellness redesign W1–W5 (2026-12-01)
+
+- W1–W3: Implemented daily habit tiles and sheets, the week strip and undo, check-ins, sleep duration logging, and device-only fasting settings.
+- W4: Implemented optional Health Connect step-total import, account-scoped API routes, and automated coverage. Health Connect remains disabled by default. On Pixel 4, connection and permission were confirmed; a local SQLite API accepted the import request, and disconnect/delete controls were exercised. A positive step total remains unverified because the device had no recorded steps.
+- W5: Added sample Wellness states to the debug-only component gallery in light and dark themes; updated the design system and privacy notes; rechecked responsive, reduced-motion, hit-target, and theme guards.
+- Current device-check limit: positive Health Connect step data has not yet been verified on a phone with recorded steps.
 
 ### Sprint 6 (Wk 11–12) — Bug Fixing + Advisor Feedback Round
 - Address advisor feedback from Sem 1 review.

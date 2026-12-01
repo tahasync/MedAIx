@@ -74,7 +74,7 @@ Future<void> settleToast(WidgetTester tester) async {
 
 void main() {
   group('empty', () {
-    testWidgets('shows both actions, language chips and the offline note', (
+    testWidgets('shows both actions, English OCR and the offline note', (
       tester,
     ) async {
       await pumpUpload(tester);
@@ -82,9 +82,9 @@ void main() {
       expect(find.text('Upload report'), findsOneWidget);
       expect(find.text('Scan a report'), findsOneWidget);
       expect(find.text('Choose from gallery or files'), findsOneWidget);
-      for (final label in ['English', 'Urdu', 'Roman Urdu']) {
-        expect(find.widgetWithText(AppChip, label), findsOneWidget);
-      }
+      expect(find.text('OCR reads English text'), findsOneWidget);
+      expect(find.text('Urdu'), findsNothing);
+      expect(find.text('Roman Urdu'), findsNothing);
       expect(
         find.text('Works offline. Reports sync when you reconnect.'),
         findsOneWidget,
@@ -103,18 +103,6 @@ void main() {
         ),
       );
       expect(find.text('No reports yet'), findsOneWidget);
-    });
-
-    testWidgets('language chips are single-select', (tester) async {
-      await pumpUpload(tester);
-      await tester.tap(find.widgetWithText(AppChip, 'Urdu'));
-      await tester.pumpAndSettle();
-
-      AppChip chip(String label) =>
-          tester.widget<AppChip>(find.widgetWithText(AppChip, label));
-      expect(chip('Urdu').selected, isTrue);
-      expect(chip('English').selected, isFalse);
-      expect(chip('Roman Urdu').selected, isFalse);
     });
   });
 

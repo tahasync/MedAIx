@@ -3,8 +3,8 @@
 The Flutter client for MedAIx. The current integration baseline is Sprint 5.
 
 - **Sprint 1:** camera capture with an explained runtime permission, report
-  file selection, language selection (English, Urdu, and Roman Urdu), OCR
-  progress, results, and recovery states, alongside the API health check.
+  file selection, English-only OCR progress, results, and recovery states,
+  alongside the API health check.
 - **Sprint 2:** Firebase sign-in (Google or email), a three-step onboarding
   questionnaire that gates the app until the profile is complete, a profile
   screen (view, edit, delete), and the simplified-report screen that lists
@@ -73,6 +73,7 @@ pointing at localhost.
 | --- | --- | --- |
 | `API_BASE_URL` | `http://localhost:8000` | API root |
 | `MEDAIX_SPRINT` | `5` | Sprint this build represents; tabs, tiles, settings rows and routes from later sprints are hidden (`13` shows everything for a demo) |
+| `MEDAIX_HEALTH_CONNECT` | `false` | Enable optional Health Connect daily step import for a test build |
 | `MEDAIX_FAKE_DATA` | `false` | Use in-memory fakes for reports and profile too (no backend needed) |
 | `API_HEALTH_TIMEOUT` | `30` | Seconds to wait for one health probe |
 | `API_HEALTH_ATTEMPTS` | `3` | Retries before reporting unreachable |

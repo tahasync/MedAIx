@@ -6,9 +6,9 @@ void main() {
     'sync replaces one local day and skips attempts within five minutes',
     () async {
       DateTime now = DateTime(2026, 11, 30, 12);
-    final _Bridge bridge = _Bridge()
-      ..steps = 1200
-      ..permissionGranted = true;
+      final _Bridge bridge = _Bridge()
+        ..steps = 1200
+        ..permissionGranted = true;
       final _Api api = _Api();
       final _Store store = _Store()..enabled = true;
       final HealthConnectRepository repository = HealthConnectRepository(

@@ -29,8 +29,6 @@ class UploadScreen extends ConsumerStatefulWidget {
 }
 
 class _UploadScreenState extends ConsumerState<UploadScreen> {
-  ReportLanguage _language = ReportLanguage.english;
-
   /// Showing the camera-permission card instead of the picker.
   bool _askingCamera = false;
   bool _requesting = false;
@@ -38,9 +36,8 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
   bool _galleryPermissionDenied = false;
   CameraPermission? _denial;
 
-  Future<void> _submit(String path) => ref
-      .read(uploadControllerProvider.notifier)
-      .submit(path, language: _language);
+  Future<void> _submit(String path) =>
+      ref.read(uploadControllerProvider.notifier).submit(path);
 
   Future<void> _pick(UploadSource source) async {
     String? path;
@@ -200,8 +197,6 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
             : _PickView(
                 key: const ValueKey<String>('pick'),
                 hasReports: hasReports,
-                language: _language,
-                onLanguage: (l) => setState(() => _language = l),
                 onScan: _scan,
                 onChoose: () => _pick(UploadSource.gallery),
               ),
@@ -217,21 +212,17 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
   }
 }
 
-/// Empty state (mockup `upload`): language chips, the empty card with both
-/// actions, and the offline note.
+/// Empty state (mockup `upload`): English OCR note, both file actions and the
+/// offline note.
 class _PickView extends StatelessWidget {
   const _PickView({
     super.key,
     required this.hasReports,
-    required this.language,
-    required this.onLanguage,
     required this.onScan,
     required this.onChoose,
   });
 
   final bool hasReports;
-  final ReportLanguage language;
-  final ValueChanged<ReportLanguage> onLanguage;
   final VoidCallback onScan;
   final VoidCallback onChoose;
 
@@ -243,24 +234,11 @@ class _PickView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
-          header: true,
+          label: 'Optical character recognition language: English',
           child: Text(
-            'Report language',
+            'OCR reads English text',
             style: text.bodySmall?.copyWith(color: c.muted),
           ),
-        ),
-        const SizedBox(height: AppSpace.md),
-        Wrap(
-          spacing: AppSpace.chipGap,
-          runSpacing: AppSpace.chipGap,
-          children: [
-            for (final ReportLanguage l in ReportLanguage.values)
-              AppChip(
-                label: l.label,
-                selected: l == language,
-                onTap: () => onLanguage(l),
-              ),
-          ],
         ),
         const SizedBox(height: AppSpace.cardGap),
         EmptyState(

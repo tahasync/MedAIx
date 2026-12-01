@@ -19,6 +19,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/auth/data/session_errors.dart';
 import '../features/auth/providers/auth_providers.dart';
 import '../features/auth/ui/sign_in_screen.dart';
 import '../features/doctor/ui/doctor_screen.dart';
@@ -341,13 +342,19 @@ class AppShell extends ConsumerWidget {
       skipLoadingOnReload: true,
       skipLoadingOnRefresh: true,
       loading: () => const _ShellLoading(),
-      error: (error, _) => _ShellError(
-        message: error is RepositoryException
-            ? error.message
-            : 'Could not load your profile.',
-        onRetry: () => ref.invalidate(profileProvider),
-        onSignOut: () => ref.read(authGatewayProvider).signOut(),
-      ),
+      error: (error, _) => isSessionExpired(error)
+          ? ErrorState.sessionExpired(
+              key: const ValueKey<String>('shell-session-expired'),
+              onPrimary: () =>
+                  ref.read(authControllerProvider.notifier).expireSession(),
+            )
+          : _ShellError(
+              message: error is RepositoryException
+                  ? error.message
+                  : 'Could not load your profile.',
+              onRetry: () => ref.invalidate(profileProvider),
+              onSignOut: () => ref.read(authGatewayProvider).signOut(),
+            ),
       data: (value) {
         if (!value.onboardingComplete && !seen) {
           return const OnboardingScreen();

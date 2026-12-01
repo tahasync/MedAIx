@@ -131,6 +131,34 @@ cues are rate limited to one every 60 ms.
 No `VIBRATE` permission is declared; Android system feedback behavior still
 needs confirmation on a physical device.
 
+## 5.1 Wellness patterns
+
+- `HabitRing` shows the logged-habit score with a visible track and semantic
+  value. Its surrounding copy says the score is based on habits logged here and
+  is not a health assessment.
+- `HabitTile` pairs a habit icon and label with its value, optional progress,
+  status text, and quick actions. Fluid-limit entries omit the water goal and
+  progress indicator. Pending entries say “Saved on this device.”
+- `QuickAddChips` use consistent, minimum 48 dp action targets. Labels and
+  semantic names identify the amount or activity being added.
+- `WellnessWeekStrip` shows seven dates oldest first, with the latest date at
+  the right. Each day has a full outer ring and an inner habit-score ring; the
+  completed state also has a checkmark. It counts days logged and uses no
+  streak language.
+- `CheckInTile` presents five icon-and-word choices. Selection uses a 2 px
+  primary border and selected semantics, without mood colours or thresholds.
+  The optional note is capped at 200 characters. The supportive line appears
+  only for “Very low”; its wording remains pending owner/advisor review.
+- Sleep is a duration-only log. It has no ring, goal, or judging language.
+- Fasting state is described as device-only. When active, habit goals pause;
+  the fluid-limit rule continues to take precedence.
+- Health Connect copy identifies step totals as the only imported data and
+  provides connection, permission, availability, and deletion states.
+
+Logging success uses one medium success cue. Undo uses one select cue after a
+successful undo. A newly reached goal uses a once-per-day success cue. Viewing
+passive progress does not trigger haptics.
+
 ## 6. Component kit (`app/lib/core/widgets/widgets.dart`)
 
 | Area | Widgets |
@@ -143,7 +171,9 @@ needs confirmation on a physical device.
 | Navigation | `FloatingNav` (the current sprint's tabs — 3 at Sprint 3, 5 when every epic has shipped; hidden during onboarding and when the keyboard is open) |
 
 The `/gallery` route (debug builds, Settings → Help → Component gallery)
-renders every component in both themes as the visual regression reference.
+renders every component and Wellness example state in both themes as the
+visual regression reference. Wellness examples use sample values and do not
+save entries.
 
 ## 7. Guards
 

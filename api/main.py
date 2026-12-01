@@ -39,7 +39,7 @@ except ImportError:  # PDF text and legacy image extraction remain available.
     fitz = None
 from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -549,7 +549,7 @@ async def upload_report(
     file: Annotated[UploadFile, File(description="Lab report image or PDF")],
     language: Annotated[
         OcrLanguage,
-        Form(description="OCR mode: English, Urdu script, or Roman Urdu"),
+        Form(description="OCR language; English only"),
     ] = OcrLanguage.ENGLISH,
     upload_id: Annotated[
         str | None,
@@ -602,13 +602,6 @@ async def upload_report(
                 "duplicate": False,
             }
 
-    report_count = db.query(func.count(Report.id)).filter(Report.user_id == user.id).scalar()
-    if int(report_count or 0) >= MAX_REPORTS_PER_USER:
-        raise HTTPException(
-            status_code=429,
-            detail="This account has reached its report storage limit. Delete older reports to continue.",
-        )
-
     payload = await file.read(MAX_UPLOAD_BYTES + 1)
     if not payload:
         raise HTTPException(
@@ -623,11 +616,30 @@ async def upload_report(
         )
 
     day_start = utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
-    daily_bytes = (
-        db.query(func.coalesce(func.sum(Report.upload_bytes), 0))
-        .filter(Report.user_id == user.id, Report.uploaded_at >= day_start)
-        .scalar()
+    # One aggregate round trip replaces separate report-count and daily-byte
+    # queries. This runs before the CPU-bound OCR path, where a Neon round trip
+    # would otherwise add directly to upload latency.
+    report_count, daily_bytes = (
+        db.query(
+            func.count(Report.id),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (Report.uploaded_at >= day_start, Report.upload_bytes),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+        )
+        .filter(Report.user_id == user.id)
+        .one()
     )
+    if int(report_count or 0) >= MAX_REPORTS_PER_USER:
+        raise HTTPException(
+            status_code=429,
+            detail="This account has reached its report storage limit. Delete older reports to continue.",
+        )
     if int(daily_bytes or 0) + len(payload) > MAX_DAILY_UPLOAD_BYTES:
         raise HTTPException(
             status_code=429,

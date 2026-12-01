@@ -226,7 +226,7 @@ void main() {
         MockClient(
           (_) async => http.Response(
             '{"id":7,"text":"Hemoglobin 13.2","confidence":91.5,'
-            '"skew_corrected_degrees":0.4,"language":"urdu"}',
+            '"skew_corrected_degrees":0.4,"language":"english"}',
             200,
           ),
         ),
@@ -237,7 +237,7 @@ void main() {
       expect(result.id, 7);
       expect(result.text, 'Hemoglobin 13.2');
       expect(result.confidence, 91.5);
-      expect(result.language, 'urdu');
+      expect(result.language, 'english');
       expect(result.isLowConfidence, isFalse);
     });
 

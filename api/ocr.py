@@ -20,10 +20,10 @@ Preprocessing order matters and is not arbitrary:
    small images are upscaled (narrower than ~1500px loses small print) and large
    ones are downscaled (past ~3000px only adds runtime and memory — both scarce
    on the free tier — with no accuracy gain).
-5. **Noise filter after OCR.** Bilingual reports carry Arabic or Urdu headers
-   that the English model reads as Latin soup at near-zero confidence. Those
-   tokens are dropped (see :func:`_is_noise`); numbers and known lab words are
-   always kept. The reported confidence is the mean over the words returned.
+5. **Noise filter after OCR.** Non-English headers can be read as Latin soup
+   at near-zero confidence. Those tokens are dropped (see :func:`_is_noise`);
+   numbers and known lab words are always kept. The reported confidence is the
+   mean over the words returned.
 """
 
 import logging
@@ -49,8 +49,8 @@ logger = logging.getLogger(__name__)
 _WINDOWS_TESSERACT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 _LOCAL_TESSDATA = Path(__file__).resolve().parent / ".tessdata"
 if _LOCAL_TESSDATA.is_dir():
-    # The setup script uses a project-local copy so students can add Urdu data
-    # without administrator access to Program Files. Production installations
+    # The setup script uses a project-local copy so OCR can run without writing
+    # to Program Files. Production installations
     # use the system tessdata path unless it is explicitly configured.
     os.environ.setdefault("TESSDATA_PREFIX", str(_LOCAL_TESSDATA))
 
@@ -115,21 +115,12 @@ class OcrTimeoutError(RuntimeError):
 
 
 class OcrLanguage(StrEnum):
-    """Language style selected by the user for a report upload."""
+    """The single supported OCR language."""
 
     ENGLISH = "english"
-    URDU = "urdu"
-    ROMAN_URDU = "roman_urdu"
 
 
-_TESSERACT_LANGUAGES = {
-    OcrLanguage.ENGLISH: "eng",
-    # Most Pakistani lab reports mix English test names and units with Urdu
-    # notes, so Urdu mode includes both trained data files.
-    OcrLanguage.URDU: "urd+eng",
-    # Roman Urdu is written in the Latin alphabet and uses the English model.
-    OcrLanguage.ROMAN_URDU: "eng",
-}
+_TESSERACT_LANGUAGE = "eng"
 
 
 @dataclass(frozen=True)
@@ -289,8 +280,8 @@ def extract_text(
     _ensure_binary()
 
     prepared, skew = preprocess(image)
-    tesseract_language = _TESSERACT_LANGUAGES[language]
-    required_languages = set(tesseract_language.split("+"))
+    tesseract_language = _TESSERACT_LANGUAGE
+    required_languages = {tesseract_language}
     installed_languages = _installed_languages()
     missing_languages = required_languages - installed_languages
     if missing_languages:
@@ -308,15 +299,18 @@ def extract_text(
     # Retry only uncertain/low-coverage pages with those layout profiles, then
     # keep the pass with the most supported lab rows (confidence breaks ties).
     # Dense, clear reports still pay for only one OCR pass.
-    primary_rows = _recognized_row_count(result_text)
-    if mean_confidence < 65 or primary_rows < 3:
-        candidates = [primary]
+    primary_score = _pass_score(primary)
+    if mean_confidence < 65 or primary_score[0] < 3:
+        candidates = [(primary_score, primary)]
         block = _read_pass(prepared, tesseract_language, "--oem 3 --psm 6")
-        candidates.append(block)
-        if max(_recognized_row_count(text) for text, _ in candidates) < 3:
+        block_score = _pass_score(block)
+        candidates.append((block_score, block))
+        if max(score[0] for score, _ in candidates) < 3:
             sparse = _read_pass(prepared, tesseract_language, "--oem 3 --psm 11")
-            candidates.append(sparse)
-        result_text, mean_confidence = max(candidates, key=_pass_score)
+            candidates.append((_pass_score(sparse), sparse))
+        _score, (result_text, mean_confidence) = max(
+            candidates, key=lambda candidate: candidate[0]
+        )
 
     return OcrResult(
         # Keep each Tesseract line intact: the trend parser expects a marker,
@@ -419,6 +413,7 @@ def _ensure_binary() -> None:
         try:
             pytesseract.pytesseract.tesseract_cmd = _WINDOWS_TESSERACT
             pytesseract.get_tesseract_version()
+            _TESSERACT_READY = True
         except Exception as exc:  # noqa: BLE001 - re-raised as a clear error
             raise OcrUnavailableError(
                 "Tesseract is not installed. Install it with "

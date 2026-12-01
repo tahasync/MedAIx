@@ -361,11 +361,9 @@ def test_report_pages_do_not_reopen_a_text_pdf_as_an_image() -> None:
     assert "Hemoglobin 13.8 g/dL" in pages[0][1]
 
 
-@pytest.mark.parametrize("language", ["english", "urdu", "roman_urdu"])
-def test_upload_report_passes_selected_language(
+def test_upload_report_uses_english_ocr(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
-    language: str,
 ) -> None:
     selected: list[str] = []
 
@@ -382,13 +380,13 @@ def test_upload_report_passes_selected_language(
     monkeypatch.setattr(main_module, "extract_text", fake_extract)
     response = client.post(
         "/upload-report",
-        data={"language": language},
+        data={"language": "english"},
         files={"file": ("report.png", _lab_report_image(), "image/png")},
     )
 
     assert response.status_code == 200
-    assert selected == [language]
-    assert response.json()["language"] == language
+    assert selected == ["english"]
+    assert response.json()["language"] == "english"
 
 
 def test_ocr_unavailable_error_does_not_expose_internal_details(
@@ -513,23 +511,17 @@ def test_upload_rejects_oversized_image_dimensions() -> None:
     assert error.value.status_code == 413
 
 
-def test_urdu_upload_explains_when_language_data_is_missing(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("language", ["urdu", "roman_urdu"])
+def test_upload_rejects_non_english_ocr_language(
+    client: TestClient, language: str
 ) -> None:
-    monkeypatch.setattr(
-        ocr_module.pytesseract,
-        "get_languages",
-        lambda **_: ["eng", "osd"],
-    )
     response = client.post(
         "/upload-report",
-        data={"language": "urdu"},
-        files={"file": ("urdu.png", _lab_report_image(), "image/png")},
+        data={"language": language},
+        files={"file": ("report.png", _lab_report_image(), "image/png")},
     )
 
-    assert response.status_code == 503
-    assert "temporarily unavailable" in response.json()["detail"]
+    assert response.status_code == 422
 
 
 def test_upload_ocr_timeout_returns_gateway_timeout(

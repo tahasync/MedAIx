@@ -51,12 +51,12 @@ what matters first, and the public pages (privacy, terms, support) that a health
 - Conversion tactics (urgency, scarcity, social-proof counters, "Yes, I want this!").
 - New clinical features, new analytics, push notifications, accounts beyond the current auth.
 - Redesigning the palette (done in the corrections) or the information architecture beyond the 4 tabs.
-- RTL/Urdu UI translation (report OCR languages stay as they are).
+- RTL/Urdu UI translation (report OCR remains English-only).
 
 ## 4. Users and context
 
 - **Primary — patient or family member** holding a printed or photographed lab report; often a mid/low-range Android phone;
-  intermittent connectivity; may read English, Urdu or Roman Urdu; often anxious about the result.
+  intermittent connectivity; may speak English, Urdu or Roman Urdu, while reports must contain English text; often anxious about the result.
 - **Secondary — caregiver** helping a relative upload and understand reports.
 - **Evaluators — advisor and examiners** viewing a live demo; they notice dead ends and broken states first.
 

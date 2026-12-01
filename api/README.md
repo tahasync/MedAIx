@@ -2,17 +2,18 @@
 
 FastAPI backend for MedAIx. The Sprint 5 integration connects retry-safe report
 upload/OCR, SciSpaCy-backed biomedical parsing with deterministic glossary simplification, account-scoped profile and report
-storage, rule-based numeric trends, and wellness logging. OCR supports English,
-Urdu script, and Roman Urdu inputs.
+storage, rule-based numeric trends, and wellness logging. OCR reads English
+text only.
 
 ## Endpoints
 
 ### NLP simplification
 
 `simplify.py` loads SciSpaCy's `en_core_sci_sm` biomedical pipeline locally for
-biomedical tokenization, sentence boundaries and entity recognition. The
-reviewed medical glossary and deterministic report rules still control
-patient-facing wording; values, units and reference ranges are preserved
+sentence boundaries in free-form explanations, with the unused entity
+recognizer excluded. Structured lab reports use deterministic parsers and skip
+NLP processing. The reviewed medical glossary and deterministic report rules
+control patient-facing wording; values, units and reference ranges are preserved
 without model generation. Report-type matching covers local fixtures for CBC,
 lipid, liver, glucose/HbA1c, thyroid, renal, urine, stool, dengue, hormone,
 genetics and culture reports. Urine/stool OCR label recovery continues to use
@@ -214,17 +215,16 @@ temporary SQLite database and removes it when the server exits.
 
 ### OCR language data
 
-Sprint 1 supports three upload modes: English (`eng`), Urdu script (`urd+eng`),
-and Roman Urdu (`eng`, because it uses Latin letters). `pytesseract` is only a
-Python wrapper; the Tesseract executable and traineddata files must also be
-installed. The API checks the selected language data and returns a setup error
-instead of failing the upload with an internal server error.
+Report OCR uses only Tesseract's English (`eng`) model. Upload requests that
+specify any other language are rejected. `pytesseract` is only a Python
+wrapper; the Tesseract executable and English traineddata file must also be
+installed.
 
-On Ubuntu/Debian, install both language packs with:
+On Ubuntu/Debian, install the English language data with:
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-urd
+sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
 ```
 
 On Windows, install Tesseract, then run this from the `api` directory:
@@ -233,11 +233,10 @@ On Windows, install Tesseract, then run this from the `api` directory:
 .\setup_ocr_languages.ps1
 ```
 
-The script copies the existing English model and downloads the Urdu model into
-an ignored project-local `.tessdata` directory, so it does not need to write to
-`Program Files`. English and Roman Urdu continue to use the English model.
-The Render service uses the repo-root `render.yaml` and `api/Dockerfile`, which
-installs Tesseract and both language packs into the deployed image.
+The script copies the English model into an ignored project-local `.tessdata`
+directory, so it does not need to write to `Program Files`. The Render service
+uses the repo-root `render.yaml` and `api/Dockerfile`, which install Tesseract
+and the English language pack into the deployed image.
 
 ## Run
 
@@ -348,7 +347,7 @@ response after syncing them.
 | Setting | Value |
 | --- | --- |
 | Environment | **Docker** — uses `api/Dockerfile` |
-| Build | Handled by `Dockerfile` (installs Tesseract eng+urd, then `uv sync --frozen --no-dev`) |
+| Build | Handled by `Dockerfile` (installs Tesseract eng, then `uv sync --frozen --no-dev`) |
 | Start | Handled by `Dockerfile` `CMD` (`uvicorn main:app --host 0.0.0.0 --port $PORT`) |
 | Health Check Path | `/health` |
 | `ENV` | `production` (disables interactive API docs and requires PostgreSQL) |
@@ -367,7 +366,7 @@ set **Environment → Docker** in the Render dashboard (this is a one-time
 dashboard change; the API Deploy workflow's deploy hook then rebuilds the image
 on the next push to `main`).
 
-The Docker image includes Tesseract `eng`/`urd`, the pinned SciSpaCy model, and
+The Docker image includes Tesseract `eng`, the pinned SciSpaCy model, and
 the locked Python dependencies. Use the `API Deploy` GitHub Actions workflow to
 run the API checks, trigger Render on `main`, and wait for `/health` to recover.
 The health check confirms liveness; confirm `DATABASE_URL` in Render to verify

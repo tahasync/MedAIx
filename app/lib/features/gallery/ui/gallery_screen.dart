@@ -9,6 +9,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/brand/brand.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../features/wellness/data/health_connect_repository.dart';
+import '../../../features/wellness/data/wellness_repository.dart';
+import '../../../features/wellness/ui/widgets/checkin_tile.dart';
+import '../../../features/wellness/ui/widgets/habit_tile.dart';
+import '../../../features/wellness/ui/widgets/quick_add_chips.dart';
+import '../../../features/wellness/ui/widgets/wellness_hero.dart';
 import '../../../theme/app_theme.dart';
 
 class GalleryScreen extends StatelessWidget {
@@ -27,6 +33,7 @@ class GalleryScreen extends StatelessWidget {
     _Section('Status and disclaimer', _statusSection),
     _Section('Empty and error states', _statesSection),
     _Section('Recovery states', _recoverySection),
+    _Section('Wellness states', _wellnessStatesSection),
     _Section('Nav', _navSection),
   ];
 
@@ -798,6 +805,171 @@ Widget _statesSection(BuildContext context) {
     ],
   );
 }
+
+Widget _wellnessStatesSection(BuildContext context) {
+  final TextTheme text = Theme.of(context).textTheme;
+  final WellnessDay zeroDay = _wellnessExample();
+  final WellnessDay fastingDay = _wellnessExample(
+    waterMl: 750,
+    waterGoalMl: null,
+    steps: 1200,
+  );
+
+  Widget stateLabel(String label) => Padding(
+    padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xs),
+    child: Text(label, style: text.titleSmall),
+  );
+
+  QuickAddOption demoAction(String label) =>
+      QuickAddOption(label: label, semanticsLabel: label, onTap: () {});
+
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Examples use sample values and do not save entries.',
+        style: text.bodySmall?.copyWith(color: context.colors.muted),
+      ),
+      stateLabel('Zero'),
+      WellnessHero(day: zeroDay, isZero: true),
+      stateLabel('Partial progress'),
+      HabitTile(
+        icon: LucideIcons.droplet,
+        title: 'Water',
+        value: '750',
+        detail: 'of 2,400 ml',
+        progress: 750 / 2400,
+        progressLabel: 'Water, 750 of 2,400 millilitres',
+        actions: [demoAction('+250'), demoAction('+500')],
+      ),
+      stateLabel('Goal reached'),
+      HabitTile(
+        icon: LucideIcons.droplet,
+        title: 'Water',
+        value: '2,400',
+        detail: 'of 2,400 ml',
+        progress: 1,
+        progressLabel: 'Water, 2,400 of 2,400 millilitres',
+        goalReached: true,
+        actions: [demoAction('+250'), demoAction('+500')],
+      ),
+      stateLabel('Fluid limit'),
+      HabitTile(
+        icon: LucideIcons.droplet,
+        title: 'Water',
+        value: '750',
+        detail: 'ml logged today',
+        fluidLimit: true,
+        actions: [demoAction('+250'), demoAction('+500')],
+      ),
+      stateLabel('Pending sync'),
+      HabitTile(
+        icon: LucideIcons.footprints,
+        title: 'Steps',
+        value: '4,120',
+        detail: 'of 6,000 steps',
+        progress: 4120 / 6000,
+        progressLabel: 'Steps, 4,120 of 6,000',
+        pendingSync: true,
+        actions: [demoAction('+500')],
+      ),
+      stateLabel('Loading'),
+      const SkeletonCard(height: 112),
+      stateLabel('Error'),
+      ErrorCard(
+        title: 'Wellness could not load',
+        message: 'Your entries are safe on this device. Try again shortly.',
+        dataSafety: 'No sample data is sent or saved.',
+        onPrimary: () {},
+        secondaryLabel: 'Close',
+        onSecondary: () {},
+      ),
+      stateLabel('Check-in selected · Very low'),
+      CheckInTile(
+        value: const WellnessCheckIn(score: 1),
+        onSave: (int score, String? note) async {},
+      ),
+      stateLabel('Sleep logged'),
+      AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Sleep', style: text.titleSmall),
+            const SizedBox(height: AppSpace.xs),
+            Text('7 h logged today', style: text.titleMedium),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'Duration only. No target or score.',
+              style: text.bodySmall?.copyWith(color: context.colors.muted),
+            ),
+          ],
+        ),
+      ),
+      stateLabel('Fasting day'),
+      WellnessHero(day: fastingDay, isZero: false, fastingDay: true),
+      stateLabel('Health Connect'),
+      AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Daily step totals only', style: text.bodyMedium),
+            const SizedBox(height: AppSpace.sm),
+            ListRows(
+              rows: [
+                for (final HealthConnectStatus status
+                    in HealthConnectStatus.values)
+                  ListRow(
+                    title: _healthConnectStatusLabel(status),
+                    subtitle: 'Read steps only',
+                    trailing: AppSwitch(
+                      value: status == HealthConnectStatus.connected,
+                      label: 'Connect Health Connect',
+                      onChanged: (_) {},
+                    ),
+                  ),
+                const ListRow(title: 'Delete imported steps'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+WellnessDay _wellnessExample({
+  int waterMl = 0,
+  int? waterGoalMl = 2400,
+  int steps = 0,
+  int stepGoal = 6000,
+  String? exerciseLabel,
+  int exerciseMinutes = 0,
+  int pendingSyncCount = 0,
+  WellnessCheckIn? checkIn,
+  int? sleepMinutes,
+}) => WellnessDay(
+  waterMl: waterMl,
+  waterGoalMl: waterGoalMl,
+  steps: steps,
+  stepGoal: stepGoal,
+  exerciseLabel: exerciseLabel,
+  exerciseMinutes: exerciseMinutes,
+  stepGoalNote: 'Starting goal.',
+  pendingSyncCount: pendingSyncCount,
+  checkIn: checkIn,
+  sleepMinutes: sleepMinutes,
+  date: '2026-12-01',
+);
+
+String _healthConnectStatusLabel(HealthConnectStatus status) =>
+    switch (status) {
+      HealthConnectStatus.connected => 'Connected',
+      HealthConnectStatus.disconnected => 'Not connected',
+      HealthConnectStatus.permissionDenied => 'Step access not granted',
+      HealthConnectStatus.installRequired => 'Health Connect needs an update',
+      HealthConnectStatus.unavailable => 'Unavailable on this device',
+      HealthConnectStatus.unsupported => 'Not supported on this device',
+    };
 
 Widget _recoverySection(BuildContext context) => Column(
   crossAxisAlignment: CrossAxisAlignment.stretch,

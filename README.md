@@ -10,11 +10,10 @@ sharing are not part of this release.
 > **Current milestone: Sprint 5 (Wk 9–10) — Integration Pass 1.** See
 > [`docs/roadmap.md`](docs/roadmap.md) for scope, checks, and limitations.
 >
-> **Android version:** `0.1.9+10` — local release tag `v0.1.9`.
-> This release updates the app palette and Wellness experience, including
-> weekly habit progress, check-ins, sleep logging, device-only fasting settings,
-> and optional Health Connect step import. See
-> [`release-notes/v0.1.9.md`](release-notes/v0.1.9.md) and
+> **Android version:** `0.2.0+11` — local release tag `v0.2.0`.
+> This release adds English-only report OCR, backend processing improvements,
+> Wellness experience updates, and optional Health Connect step import. See
+> [`release-notes/v0.2.0.md`](release-notes/v0.2.0.md) and
 > [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Live
@@ -80,7 +79,7 @@ uv sync --dev
 uv run uvicorn main:app --reload --port 8000
 ```
 
-On Windows, install the English and Urdu OCR models once from PowerShell:
+On Windows, install the English OCR model once from PowerShell:
 
 ```powershell
 cd api
