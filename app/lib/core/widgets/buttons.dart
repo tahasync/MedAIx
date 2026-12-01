@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 import 'pressable.dart';
 
 /// Mockup `.btn`: 48 high pill, primary fill, full width, 12 px top margin
@@ -138,16 +139,17 @@ class _ButtonBase extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double height = compact ? AppSize.buttonSmall : AppSize.button;
+    final bool enabled = onPressed != null;
     final ButtonStyle style = FilledButton.styleFrom(
-      backgroundColor: background,
+      backgroundColor: Colors.transparent,
       foregroundColor: foreground,
-      disabledBackgroundColor: background.withValues(alpha: 0.5),
+      disabledBackgroundColor: Colors.transparent,
       disabledForegroundColor: foreground.withValues(alpha: 0.7),
       minimumSize: Size(compact ? 0 : AppSize.button, height),
       padding: EdgeInsets.symmetric(
         horizontal: compact ? AppSpace.xxl : AppSpace.xxxl,
       ),
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.buttonAll),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.pill),
       textStyle: Theme.of(context).textTheme.labelLarge,
       elevation: 0,
       tapTargetSize: MaterialTapTargetSize.padded,
@@ -180,11 +182,13 @@ class _ButtonBase extends StatelessWidget {
       ],
     );
 
-    final Widget button = FilledButton(
-      onPressed: onPressed,
-      style: style,
-      child: child,
+    Widget button = ClaySurface(
+      depth: ClayDepth.raised,
+      fill: enabled ? background : background.withValues(alpha: 0.5),
+      borderRadius: AppRadius.pill,
+      child: FilledButton(onPressed: onPressed, style: style, child: child),
     );
+    button = Pressable(enabled: enabled, child: button);
 
     return Semantics(
       enabled: onPressed != null,
@@ -202,6 +206,7 @@ class AppIconButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.onCard = false,
+    this.depth = ClayDepth.raised,
   });
 
   final IconData icon;
@@ -210,28 +215,32 @@ class AppIconButton extends StatelessWidget {
 
   /// Use `surface2` so the button stays visible on a `surface` card.
   final bool onCard;
+  final ClayDepth depth;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return IconButton(
-      tooltip: label,
-      onPressed: onPressed == null
-          ? null
-          : () {
-              playHaptic(context, (haptics) => haptics.tap());
-              onPressed!();
-            },
-      icon: Icon(icon, size: AppSize.icon),
-      style: IconButton.styleFrom(
-        backgroundColor: onCard ? c.surface2 : c.surface,
-        foregroundColor: c.text,
-        disabledBackgroundColor: (onCard ? c.surface2 : c.surface).withValues(
-          alpha: 0.5,
+    return ClaySurface(
+      depth: depth,
+      fill: onCard ? c.surface2 : c.surface,
+      borderRadius: AppRadius.pill,
+      child: IconButton(
+        tooltip: label,
+        onPressed: onPressed == null
+            ? null
+            : () {
+                playHaptic(context, (haptics) => haptics.tap());
+                onPressed!();
+              },
+        icon: Icon(icon, size: AppSize.icon),
+        style: IconButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          foregroundColor: c.text,
+          disabledBackgroundColor: Colors.transparent,
+          minimumSize: const Size(AppSize.iconButton, AppSize.iconButton),
+          fixedSize: const Size(AppSize.iconButton, AppSize.iconButton),
+          shape: const CircleBorder(),
         ),
-        minimumSize: const Size(AppSize.iconButton, AppSize.iconButton),
-        fixedSize: const Size(AppSize.iconButton, AppSize.iconButton),
-        shape: const CircleBorder(),
       ),
     );
   }

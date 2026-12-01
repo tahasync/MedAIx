@@ -84,6 +84,7 @@ class _FormStepState extends ConsumerState<_FormStep> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppCard(
+          depth: ClayDepth.raised,
           child: Form(
             autovalidateMode: AutovalidateMode.onUserInteraction,
             child: AutofillGroup(
@@ -294,6 +295,7 @@ class _VerifyEmailStep extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppCard(
+          depth: ClayDepth.raised,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

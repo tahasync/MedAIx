@@ -107,6 +107,7 @@ class _PermissionCard extends StatelessWidget {
     final c = context.colors;
     final TextTheme text = Theme.of(context).textTheme;
     return AppCard(
+      depth: ClayDepth.flat,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -305,6 +306,7 @@ class _MatchCard extends StatelessWidget {
     final TextTheme text = Theme.of(context).textTheme;
     return FadeIn(
       child: AppCard(
+        depth: ClayDepth.flat,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

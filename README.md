@@ -7,13 +7,17 @@ condition-aware wellness logging in one account-scoped flow. Later roadmap
 features such as medication safety, medicine scanning, doctor matching, and QR
 sharing are not part of this release.
 
-> **Current milestone: Sprint 6 (Wk 11–12) — Bug Fixing and Advisor Feedback.** See
-> [`docs/roadmap.md`](docs/roadmap.md) for scope, checks, and limitations.
+The 0.2.2 UI pass improves onboarding and Wellness layouts, keeps content clear
+of the floating navigation, and surfaces marker trends from multiple reports
+on Home and Trends.
+
+> **Next milestone: Sprint 7 (Wk 13–14) — Buffer and Hardening.** Sprints 1–6 are complete; see
+> [`docs/roadmap.md`](docs/roadmap.md) for team ownership, completed work and remaining sprints.
 >
-> **Android version:** `0.2.1+12` — local release tag `v0.2.1`.
+> **Android version:** `0.2.2+13` — local release tag `v0.2.2`.
 > This release keeps the Sprint 6 gate and enables the optional Health Connect
 > step import in release builds. See
-> [`release-notes/v0.2.1.md`](release-notes/v0.2.1.md) and
+> [`release-notes/v0.2.2.md`](release-notes/v0.2.2.md) and
 > [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Live
@@ -36,7 +40,7 @@ public production endpoint does not disclose it.
 | Backend | FastAPI + SQLAlchemy |
 | NLP simplification | SciSpaCy `en_core_sci_sm` biomedical pipeline + reviewed glossary, preserving report values |
 | Auth | Firebase Authentication (Google + email); API verifies Firebase ID tokens |
-| Database | Neon Postgres (pooled); SQLite is isolated to API tests |
+| Database | Neon Postgres (pooled); SQLite is limited to tests and isolated local QA |
 | Hosting | Render free web service |
 | CI/CD | GitHub Actions |
 
@@ -49,12 +53,12 @@ Zero paid infrastructure.
 ├── app/            Flutter client  — path-filtered CI trigger
 ├── api/            FastAPI backend  — path-filtered CI trigger
 ├── docs/
-│   ├── roadmap.md       32-week solo execution plan
+│   ├── roadmap.md       32-week team roadmap with completed and remaining sprints
 │   └── color-system.md  locked brand palette + semantic states
 ├── release-notes/       versioned notes shown in the app update dialog
 ├── CHANGELOG.md         version history
 └── .github/workflows/
-    ├── api-deploy.yml   on api/** or render.yaml — tests, main-only Render deploy, then health check
+    ├── api-deploy.yml   on API changes or v* tags — tests, Render deploy, then health check
     ├── app-build.yml    on app/** on main or v* tags — tests and signs APKs; tags publish releases
     ├── app-build-sprint.yml — validates app/** and builds the Sprint 6 debug APK artifact
     └── keep-alive.yml   cron */10  — keeps the free instance awake
@@ -132,14 +136,23 @@ Reads `DATABASE_URL` (or `NEON_DATABASE_URL`) from the environment, then
 PostgreSQL URL; there is no local SQLite runtime fallback. With `neon link` run
 locally, `.env.local` is populated automatically and the app talks to Neon.
 API tests force a disposable temporary SQLite database before importing the
-application, so they cannot connect to or modify Neon.
+application, so they cannot connect to or modify Neon. For manual device QA,
+use a separate local SQLite file under the ignored `app/build/` directory;
+production refuses to start with SQLite.
+
+For a Pixel screenshot session, run the API with a local SQLite URL on
+`127.0.0.1:8765`, then map the phone's localhost port with
+`adb reverse tcp:8000 tcp:8765`. Build/run the app with
+`API_BASE_URL=http://localhost:8000`. This path is local to the device test and
+does not deploy or connect to Neon.
 
 ## Deployment
 
 Pushing changes under `api/` or changes to `render.yaml` to any branch or
-opening a matching pull request runs `uv run pytest -q`. A push to `main` runs
-the same gate, calls the Render deploy hook, and checks `/health`; a manual run
-deploys only when its ref is `main`. The workflow fails if the deploy-hook
+opening a matching pull request runs `uv run pytest -q`. A push to `main` or a
+version tag (`v*`, including `v0.2.2`) runs the same gate, calls the Render
+deploy hook, and checks `/health`; a manual run deploys only from `main` or a
+version tag. The workflow fails if the deploy-hook
 secret is missing or the health check does not pass. Render builds the API from
 `api/Dockerfile`, and its `DATABASE_URL` must be Neon pooled PostgreSQL.
 
@@ -194,14 +207,14 @@ be delayed under load.
 
 ## Contributing
 
-Follow the sprint cadence in [`docs/roadmap.md`](docs/roadmap.md): backend
-first, then the screen that consumes it, then wire them together, then test.
-Every screen ships empty/loading/error/success states in the same sprint it is
-built — there is no separate QA pass.
+Follow the team cadence in [`docs/roadmap.md`](docs/roadmap.md): agree on the
+API contract, build the screen that consumes it, integrate the two, and verify
+the relevant states. Every screen includes empty, loading, error, and success
+states.
 
 ## Documentation
 
-- [`docs/roadmap.md`](docs/roadmap.md) — 32-week solo execution plan
+- [`docs/roadmap.md`](docs/roadmap.md) — 32-week team roadmap and sprint status
 - [`docs/color-system.md`](docs/color-system.md) — brand palette + semantic states
 - [`docs/design-system.md`](docs/design-system.md) — Flutter components, motion, and haptic conventions
 - [`api/README.md`](api/README.md) — backend specifics and Neon/Render setup

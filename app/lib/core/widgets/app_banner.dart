@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 
 enum AppBannerKind { offline, retrying, update, info }
 
@@ -186,44 +187,49 @@ class AppBanner extends ConsumerWidget {
               liveRegion: true,
               container: true,
               label: item.message,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-                decoration: BoxDecoration(
-                  color: c.surface2,
-                  borderRadius: AppRadius.bannerAll,
-                ),
-                child: Row(
-                  children: [
-                    ExcludeSemantics(
-                      child: Icon(icon, size: AppSize.iconSmall, color: color),
-                    ),
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      child: Text(
-                        item.message,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                    if (item.actionLabel != null && item.onAction != null)
-                      TextButton(
-                        onPressed: item.onAction,
-                        child: Text(item.actionLabel!),
-                      ),
-                    if (item.kind != AppBannerKind.offline)
-                      IconButton(
-                        tooltip: 'Dismiss',
-                        onPressed: () => ref
-                            .read(appBannerProvider.notifier)
-                            .dismiss(item.kind),
-                        icon: const Icon(
-                          LucideIcons.x,
+              child: ClaySurface(
+                depth: ClayDepth.calm,
+                fill: c.surface2,
+                borderRadius: AppRadius.bannerAll,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                  child: Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          icon,
                           size: AppSize.iconSmall,
+                          color: color,
                         ),
                       ),
-                  ],
+                      const SizedBox(width: AppSpace.md),
+                      Expanded(
+                        child: Text(
+                          item.message,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      if (item.actionLabel != null && item.onAction != null)
+                        TextButton(
+                          onPressed: item.onAction,
+                          child: Text(item.actionLabel!),
+                        ),
+                      if (item.kind != AppBannerKind.offline)
+                        IconButton(
+                          tooltip: 'Dismiss',
+                          onPressed: () => ref
+                              .read(appBannerProvider.notifier)
+                              .dismiss(item.kind),
+                          icon: const Icon(
+                            LucideIcons.x,
+                            size: AppSize.iconSmall,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

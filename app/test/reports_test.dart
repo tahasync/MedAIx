@@ -364,8 +364,8 @@ void main() {
       await pumpAt(tester, '${AppRoutes.trends}?marker=Ferritin');
 
       expect(find.text('Trend details'), findsOneWidget);
-      expect(find.text('Not enough reports yet'), findsOneWidget);
-      expect(find.text('Add a report'), findsOneWidget);
+      expect(find.text('No matching readings'), findsOneWidget);
+      expect(find.text('View all values'), findsOneWidget);
     });
 
     testWidgets('Find a specialist opens the doctor screen', (tester) async {

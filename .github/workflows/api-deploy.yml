@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - '**'
+    tags:
+      - 'v*'
     paths:
       - 'api/**'
       - 'render.yaml'
@@ -55,7 +57,8 @@ jobs:
 
       - name: Deploy to Render (free tier)
         if: >-
-          github.ref == 'refs/heads/main'
+          (github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/tags/v'))
           && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
@@ -87,7 +90,8 @@ jobs:
 
       - name: Verify deployed API health
         if: >-
-          github.ref == 'refs/heads/main'
+          (github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/tags/v'))
           && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}

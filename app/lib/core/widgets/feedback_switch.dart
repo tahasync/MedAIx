@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 import 'pressable.dart';
 
 /// Mockup `.tg`: 52 × 30 switch, thumb 24, primary track when on. Exposes
@@ -93,17 +94,48 @@ void showToast(
 }) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
+  final AppColors colors = context.colors;
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
-        duration: duration,
-        action: action,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.xl,
-          vertical: AppSpace.lg,
+        content: ClaySurface(
+          depth: ClayDepth.calm,
+          fill: colors.text,
+          borderRadius: AppRadius.toastAll,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.xl,
+              vertical: AppSpace.lg,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    message,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.background,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (action != null)
+                  TextButton(
+                    onPressed: action.onPressed,
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.background,
+                    ),
+                    child: Text(action.label),
+                  ),
+              ],
+            ),
+          ),
         ),
+        duration: duration,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        padding: EdgeInsets.zero,
       ),
     );
 }

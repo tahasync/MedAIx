@@ -17,6 +17,7 @@ import '../../auth/providers/auth_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../../reports/data/report_models.dart';
 import '../../reports/data/reports_repository.dart';
+import '../../reports/data/severity.dart';
 import '../../reports/providers/reports_providers.dart';
 import '../../reports/providers/trends_providers.dart';
 import '../../wellness/data/fasting_store.dart';
@@ -87,6 +88,7 @@ class HomeScreen extends ConsumerWidget {
             BentoGrid(
               children: [
                 BentoTile(
+                  depth: ClayDepth.raised,
                   key: const ValueKey<String>('first-run-hero'),
                   span: 2,
                   child: Column(
@@ -121,6 +123,7 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 if (features.trends && !trends.hasError)
                   BentoTile(
+                    depth: ClayDepth.raised,
                     key: const ValueKey<String>('home-insight-tile'),
                     span: 2,
                     automated: trends.valueOrNull?.insight != null,
@@ -145,6 +148,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                 BentoTile(
+                  depth: ClayDepth.raised,
                   key: const ValueKey<String>('add-report-tile'),
                   span: 1,
                   onTap: () => context.go(AppRoutes.upload),
@@ -156,6 +160,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 if (features.trends)
                   BentoTile(
+                    depth: ClayDepth.raised,
                     key: const ValueKey<String>('trends-tile'),
                     span: 1,
                     onTap: () => context.go(AppRoutes.trends),
@@ -167,6 +172,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 if (features.wellness)
                   BentoTile(
+                    depth: ClayDepth.raised,
                     key: const ValueKey<String>('habit-score-tile'),
                     span: 2,
                     child: StateSwitcher(
@@ -192,6 +198,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                 BentoTile(
+                  depth: ClayDepth.raised,
                   key: const ValueKey<String>('latest-report-tile'),
                   span: 2,
                   child: Column(
@@ -284,21 +291,39 @@ class _HomeInsightContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final List<MarkerTrend> attention = _attentionTrends(overview.trends);
+    if (attention.isNotEmpty) {
+      return _HomeAttentionTrendContent(trends: attention);
+    }
     final insight = overview.insight;
     if (insight == null) {
+      final bool hasTrends =
+          !overview.needsReports && overview.trends.isNotEmpty;
+      final bool needsAnotherReport =
+          overview.needsReports && overview.reportsCount == 1;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const CardTag(icon: LucideIcons.trendingUp, label: 'Trends'),
           Text(
-            'Upload one more report to see trends',
+            hasTrends
+                ? 'Your lab trends are ready'
+                : overview.reportsCount == 0
+                ? 'Add reports to see trends'
+                : needsAnotherReport
+                ? 'Upload one more report to see trends'
+                : 'No matching values yet',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: AppSpace.sm),
           Text(
-            overview.reportsCount == 0
+            hasTrends
+                ? 'Compare values across ${overview.reportsCount} reports.'
+                : overview.reportsCount == 0
                 ? 'Upload two reports with the same values to see how they change.'
-                : 'You have one report. Upload another with the same values to see how they change.',
+                : needsAnotherReport
+                ? 'You have one report. Upload another with the same values to see how they change.'
+                : 'Add a report with matching lab values to compare changes.',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: context.colors.muted),
@@ -328,6 +353,130 @@ class _HomeInsightContent extends StatelessWidget {
       ],
     );
   }
+}
+
+List<MarkerTrend> _attentionTrends(List<MarkerTrend> trends) {
+  final List<MarkerTrend> candidates = trends
+      .where(
+        (trend) =>
+            trend.latestStatus == ValueStatus.warn ||
+            trend.latestStatus == ValueStatus.error,
+      )
+      .toList();
+  if (candidates.isEmpty) return const <MarkerTrend>[];
+  candidates.sort((a, b) {
+    final int alertOrder = (b.hasAlert ? 1 : 0).compareTo(a.hasAlert ? 1 : 0);
+    if (alertOrder != 0) return alertOrder;
+    final int statusOrder = (b.latestStatus == ValueStatus.error ? 1 : 0)
+        .compareTo(a.latestStatus == ValueStatus.error ? 1 : 0);
+    if (statusOrder != 0) return statusOrder;
+    return (b.focus ? 1 : 0).compareTo(a.focus ? 1 : 0);
+  });
+
+  final List<MarkerTrend> selected = <MarkerTrend>[];
+  for (final String level in <String>['low', 'high']) {
+    for (final MarkerTrend candidate in candidates) {
+      if (_attentionLevel(candidate).toLowerCase().contains(level)) {
+        selected.add(candidate);
+        break;
+      }
+    }
+  }
+  for (final MarkerTrend candidate in candidates) {
+    if (selected.length == 4) break;
+    if (!selected.contains(candidate)) selected.add(candidate);
+  }
+  return selected;
+}
+
+class _HomeAttentionTrendContent extends StatelessWidget {
+  const _HomeAttentionTrendContent({required this.trends});
+
+  final List<MarkerTrend> trends;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CardTag(
+          icon: LucideIcons.triangleAlert,
+          label: 'Report values to review',
+          color: context.colors.warn,
+        ),
+        ListRows(
+          rows: <ListRow>[
+            for (int index = 0; index < trends.length; index++)
+              _attentionRow(
+                context,
+                trends[index],
+                isLast: index == trends.length - 1,
+              ),
+          ],
+        ),
+        LinkButton(
+          label: 'See all trends',
+          onPressed: () => context.go(AppRoutes.trends),
+        ),
+      ],
+    );
+  }
+}
+
+ListRow _attentionRow(
+  BuildContext context,
+  MarkerTrend trend, {
+  required bool isLast,
+}) {
+  final TrendPoint? latest = trend.series.points.isEmpty
+      ? null
+      : trend.series.points.last;
+  final String level = _attentionLevel(trend);
+  final String value = latest == null
+      ? ''
+      : '${_formatHomeTrendValue(latest.value)} ${trend.unit}'.trim();
+  final String history = trend.pointCount < 2
+      ? 'One reading'
+      : '${trend.direction.label} across ${trend.pointCount} reports';
+  final String subtitle = [
+    if (value.isNotEmpty) 'Latest $value',
+    history,
+  ].join(' · ');
+
+  return ListRow(
+    title: '${trend.marker} · $level',
+    subtitle: subtitle,
+    leading: IconTile(
+      icon: switch (trend.direction) {
+        TrendDirection.rising => LucideIcons.trendingUp,
+        TrendDirection.falling => LucideIcons.trendingDown,
+        TrendDirection.stable => LucideIcons.minus,
+        TrendDirection.unavailable => LucideIcons.minus,
+      },
+      depth: ClayDepth.flat,
+    ),
+    trailing: Icon(
+      LucideIcons.chevronRight,
+      size: AppSize.iconSmall,
+      color: context.colors.muted,
+    ),
+    isLast: isLast,
+    onTap: () => context.go(
+      '${AppRoutes.trends}?marker=${Uri.encodeQueryComponent(trend.marker)}',
+    ),
+    semanticLabel: '${trend.marker}, $level, $subtitle',
+  );
+}
+
+String _attentionLevel(MarkerTrend trend) {
+  if (trend.series.points.isEmpty) return 'Needs attention';
+  final String severity = severityLabel(trend.series.points.last.severity);
+  return severity == 'Unrated' ? 'Needs attention' : severity;
+}
+
+String _formatHomeTrendValue(double value) {
+  if (value == value.roundToDouble()) return value.toStringAsFixed(0);
+  return value.toString();
 }
 
 class _LatestReportContent extends StatelessWidget {

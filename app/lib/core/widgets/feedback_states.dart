@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 import '../brand/brand.dart';
 import '../legal/legal_constants.dart';
 import 'app_card.dart';
@@ -34,6 +35,7 @@ class EmptyState extends StatelessWidget {
     final c = context.colors;
     final TextTheme text = Theme.of(context).textTheme;
     return AppCard(
+      depth: ClayDepth.raised,
       padding: const EdgeInsets.fromLTRB(
         AppSpace.card,
         26,
@@ -224,6 +226,7 @@ class ErrorState extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: AppCard(
+            depth: ClayDepth.raised,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -328,35 +331,38 @@ class OfflineBanner extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       container: true,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: AppSpace.cardGap),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: AppSpace.md + 2,
-        ),
-        decoration: BoxDecoration(
-          color: c.warnTint,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.cardGap),
+        child: ClaySurface(
+          depth: ClayDepth.calm,
+          fill: c.warnTint,
           borderRadius: AppRadius.bannerAll,
-        ),
-        child: Row(
-          children: [
-            ExcludeSemantics(
-              child: Icon(
-                LucideIcons.wifiOff,
-                size: AppSize.iconSmall,
-                color: c.text,
-              ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: AppSpace.md + 2,
             ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: c.text),
-              ),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    LucideIcons.wifiOff,
+                    size: AppSize.iconSmall,
+                    color: c.text,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: c.text),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 import 'pressable.dart';
 
 /// Mockup `.ch`: 34 high pill on `surface2`; selected = primary fill with
@@ -50,6 +51,15 @@ class AppChip extends StatelessWidget {
     final Color fg = selected ? c.onPrimary : c.text;
     final IconData? leading = selected && showCheck ? LucideIcons.check : icon;
 
+    void activate() {
+      if (onTap == null) return;
+      playHaptic(
+        context,
+        (haptics) => tapHaptic ? haptics.tap() : haptics.select(),
+      );
+      onTap!();
+    }
+
     final Widget content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -75,38 +85,41 @@ class AppChip extends StatelessWidget {
       ],
     );
 
+    final Widget surface = ClaySurface(
+      depth: ClayDepth.raised,
+      fill: bg,
+      borderRadius: AppRadius.pill,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: minHeight ?? (large ? AppSize.chipLarge : AppSize.chip),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? AppSpace.xxs : AppSize.chipPaddingX,
+          ),
+          child: Center(widthFactor: 1, heightFactor: 1, child: content),
+        ),
+      ),
+    );
+
     return Semantics(
       button: onTap != null,
       selected: selected,
       label: semanticsLabel ?? label,
       excludeSemantics: true,
+      onTap: onTap == null ? null : activate,
       child: Pressable(
         enabled: onTap != null,
-        child: Material(
-          color: bg,
-          shape: const RoundedRectangleBorder(borderRadius: AppRadius.chipAll),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap == null
-                ? null
-                : () {
-                    playHaptic(
-                      context,
-                      (haptics) => tapHaptic ? haptics.tap() : haptics.select(),
-                    );
-                    onTap!();
-                  },
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight:
-                    minHeight ?? (large ? AppSize.chipLarge : AppSize.chip),
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? AppSpace.xxs : AppSize.chipPaddingX,
-                ),
-                child: Center(widthFactor: 1, child: content),
-              ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap == null ? null : activate,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: AppSize.button),
+            child: SizedBox(
+              height: AppSize.button,
+              child: expand
+                  ? SizedBox(width: double.infinity, child: surface)
+                  : Center(widthFactor: 1, child: surface),
             ),
           ),
         ),

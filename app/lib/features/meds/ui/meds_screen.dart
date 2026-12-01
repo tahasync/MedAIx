@@ -134,11 +134,15 @@ class _MedsScreenState extends ConsumerState<MedsScreen> {
                   key: ValueKey<int>(m.id),
                   title: m.name,
                   titleBold: true,
-                  leading: const IconTile(icon: LucideIcons.pill),
+                  leading: const IconTile(
+                    icon: LucideIcons.pill,
+                    depth: ClayDepth.flat,
+                  ),
                   trailing: AppIconButton(
                     icon: LucideIcons.x,
                     label: 'Remove ${m.name}',
                     onCard: true,
+                    depth: ClayDepth.flat,
                     onPressed: () => _remove(m),
                   ),
                 ),
@@ -327,7 +331,10 @@ class _AddMedicineSheetState extends ConsumerState<_AddMedicineSheet> {
                         for (final String name in names)
                           ListRow(
                             title: name,
-                            leading: const IconTile(icon: LucideIcons.pill),
+                            leading: const IconTile(
+                              icon: LucideIcons.pill,
+                              depth: ClayDepth.flat,
+                            ),
                             trailing: ExcludeSemantics(
                               child: Icon(
                                 LucideIcons.plus,

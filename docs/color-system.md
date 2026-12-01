@@ -1,5 +1,7 @@
 # MedAIx color system
 
+**Accountability:** Muhammad Taha Naeem owns Flutter palette implementation; Adil Hayat Khan maintains this design documentation and its QA evidence.
+
 This is the canonical UI palette for Flutter. The values live in `app/lib/theme/app_colors.dart`; widgets read them through `context.colors`. `Brand` remains unchanged and is reserved for logos and launcher artwork. The light palette uses warm paper derived from the brand palette, the dark palette uses brand ink, and plum marks rule-based automated surfaces. Project design rules are in [`engineering-guide.md`](engineering-guide.md) §3.
 
 ## UI tokens
@@ -24,6 +26,23 @@ This is the canonical UI palette for Flutter. The values live in `app/lib/theme/
 `aiTint` is `ai` at 4% over `surface` in light mode and 10% in dark mode. Scanner and QR tokens are unchanged.
 
 `aiGlow` is `#409B4A8B` in both themes. Text roles meet 4.5:1 over all four surface layers; `outlineStrong` meets 3:1.
+
+## Soft Clay accents
+
+These accents are used through `context.accents`; each pair is a tint and its
+matching ink for icons and headings.
+
+| Accent | Light tint / ink | Dark tint / ink |
+|---|---|---|
+| Water | `#DCE4F5` / `#1F3A73` | `#1F2B4A` / `#B9C6F5` |
+| Steps | `#D9EBE3` / `#14573F` | `#15372F` / `#9BE0C4` |
+| Movement | `#F4DFD8` / `#7A3420` | `#40251F` / `#F2B9A6` |
+| Note | `#EBDDE8` / `#5E2E56` | `#35263A` / `#E6BDD9` |
+
+Accent ink, primary text, and muted text each meet 4.5:1 against every accent
+tint. Status colours remain on standard surfaces and are not placed on accent
+tints. `ClaySurface` paints the light-mode shadows and gradient; dark mode uses
+tonal fills and a subtle rim for raised depth, without shadows or gradients.
 
 ## Contrast ratios
 
@@ -56,7 +75,7 @@ Each value is role over background, surface, surface2, and modal, in that order.
 - Layer 0: `background`.
 - Layer 1: `surface`; light-mode cards use a 1 px `hairline` border.
 - Layer 2: `surfaceModal` for dialogs and bottom sheets.
-- Dark mode has no black drop shadows. The floating navigation uses `surface2` and a top hairline; the light navigation may use `AppShadow.nav`.
+- Dark mode has no drop shadows. Raised clay uses a tone-derived top/leading rim; light clay uses the depth shadows from `ClayTokens`.
 - Automated content uses only `app/lib/theme/ai_surface.dart`: a solid `aiTint`, a 1.5 px `ai` border, and a dark `aiGlow` on a busy automated action button. Plum is reserved for automated content and is paired with its label or icon.
 - `ok`, `warn`, and `error` use icons and words. On modal surfaces, status color is icon-only and the word uses `text`.
 - Inputs and unselected chips use a visible fill or `outlineStrong` border.
@@ -71,4 +90,4 @@ Each value is role over background, surface, surface2, and modal, in that order.
 | `Brand.slate` | #7C83AD | Logo artwork |
 | `Brand.mauve` | #BFA9BA | Logo artwork |
 
-Do not use `Brand` constants as application UI tokens. Do not add gradients, blur, or decorative shadows.
+Do not use `Brand` constants as application UI tokens. Clay decorations are limited to the clay theme files; blur remains prohibited.

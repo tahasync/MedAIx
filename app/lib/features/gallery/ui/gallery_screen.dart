@@ -16,12 +16,14 @@ import '../../../features/wellness/ui/widgets/habit_tile.dart';
 import '../../../features/wellness/ui/widgets/quick_add_chips.dart';
 import '../../../features/wellness/ui/widgets/wellness_hero.dart';
 import '../../../theme/app_theme.dart';
+import '../../../theme/clay_surface.dart';
 
 class GalleryScreen extends StatelessWidget {
   const GalleryScreen({super.key});
 
   static const List<_Section> _sections = <_Section>[
     _Section('Color tokens', _colorTokensSection),
+    _Section('Clay surfaces and accents', _claySection),
     _Section('Type and brand', _typeSection),
     _Section('Buttons', _buttonsSection),
     _Section('Chips and status', _chipsSection),
@@ -208,6 +210,66 @@ Widget _colorTokensSection(BuildContext context) {
             ],
           ),
         ),
+    ],
+  );
+}
+
+Widget _claySection(BuildContext context) {
+  final ClayAccents accents = context.accents;
+  final List<(String, ClayAccent)> pairs = <(String, ClayAccent)>[
+    ('Water', accents.water),
+    ('Steps', accents.steps),
+    ('Movement', accents.movement),
+    ('Note', accents.note),
+  ];
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final ClayDepth depth in ClayDepth.values) ...[
+        ClaySurface(
+          depth: depth,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.xl),
+            child: Text(
+              'Depth: ${depth.name}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpace.lg),
+      ],
+      Wrap(
+        spacing: AppSpace.md,
+        runSpacing: AppSpace.md,
+        children: [
+          for (final (String name, ClayAccent accent) in pairs)
+            SizedBox(
+              width: 132,
+              child: ClaySurface(
+                depth: ClayDepth.raised,
+                fill: accent.tint,
+                borderRadius: AppRadius.tileAll,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(LucideIcons.circle, color: accent.ink),
+                      const SizedBox(height: AppSpace.sm),
+                      Text(name, style: TextStyle(color: accent.ink)),
+                      Text(
+                        'Muted text',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.colors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     ],
   );
 }
@@ -558,7 +620,10 @@ Widget _tilesSection(BuildContext context) {
                 ListRow(
                   title: 'Blood test',
                   subtitle: '18 Oct 2026',
-                  leading: const IconTile(icon: LucideIcons.fileText),
+                  leading: const IconTile(
+                    icon: LucideIcons.fileText,
+                    depth: ClayDepth.flat,
+                  ),
                   trailing: const StatusLabel(
                     status: ValueStatus.warn,
                     text: '2 need attention',

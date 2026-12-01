@@ -1,19 +1,24 @@
 # MedAIx — Design System
 
-The app's UI follows a **flat, minimal, production** direction. The visual
-source of truth is [`design/medaix-mockup.html`](../design/medaix-mockup.html);
+**Accountability:** Muhammad Taha Naeem owns Flutter components and visual behavior; Adil Hayat Khan maintains the documentation and QA checklist.
+
+The app's UI uses the **Ink & Paper** palette with a **Soft Clay + Bento**
+surface system. The visual source of truth is
+[`design/medaix-mockup.html`](../design/medaix-mockup.html);
 the engineering rules are in [`engineering-guide.md`](engineering-guide.md) §3. This page
 documents what is implemented in `app/lib/theme` and `app/lib/core/widgets`.
-The shipped direction is flat and minimal: there are no gradients, glows, blurs
-or decorative shadows outside the defined AI-surface and light-nav exceptions,
-[`app/test/design_system_test.dart`](../app/test/design_system_test.dart)
+Decorative depth is restricted to the clay theme files and light navigation;
+automated-action glow and skeleton shimmer retain their scoped exceptions. No
+blur is used. The [`app/test/design_system_test.dart`](../app/test/design_system_test.dart)
 fails the build if any come back.
 
 ## 1. Principles
 
-- Depth from tone: `background` → `surface` → `surfaceModal`. Light cards use a
-  1 px hairline. Dark mode has no black drop shadows.
-- One colour source: `context.colors.<token>` (`AppColors` ThemeExtension).
+- Depth uses tone and clay elevation: `background` → `surface` →
+  `surfaceModal`. Calm light cards use a 1 px hairline; raised cards use the
+  shared elevation tokens. Dark mode stays shadow-free and uses a subtle rim.
+- Semantic colours come from `context.colors.<token>` (`AppColors` theme
+  extension); the four Wellness accents come from `context.accents`.
   No hex literals or Material swatches outside `lib/theme/`.
 - Status never by colour alone: `StatusLabel` / `CardTag` pair an icon and
   text with the colour.
@@ -22,7 +27,7 @@ fails the build if any come back.
   Permission-denied and Disabled states.
 - Automated content uses the solid tint and 1.5 px border in
   `app/lib/theme/ai_surface.dart`; dark glow is limited to a busy automated
-  action button. The skeleton shimmer is the only gradient.
+  action button.
 
 ## 2. Colour tokens (`AppColors`)
 
@@ -74,10 +79,10 @@ Brand (logo only): Ink `#0E0D15`, Navy `#182346`, Steel `#3D5387`, Slate `#7C83A
 
 | Group | Values |
 | --- | --- |
-| Spacing | xxs 2 · xs 4 · sm 8 · md 12 · lg 16 · xl 20 · xxl 24 · huge 32; screen/card padding 18; card gap 12; chip gap 8; content max width 560 |
-| Radius | card 24 · tile 22 · button 24 (pill) · chip 17 · icon tile 14 · nav 32 · input 16 · toast 18 · QR 20 |
-| Hit targets | buttons / icon buttons 48 · chips 34 (44 as a main control) · nav 64 tall, inset 14, five equal full-height slots (≥ 56 wide) with a 64 × 32 primary indicator behind the active icon and the label beneath · switch 52 × 30 |
-| Other | progress bar 8 · icon tile 40 · empty-state tile 64 · QR 200 · viewfinder 300 |
+| Spacing | xxs 2 · xs 4 · sm 6 · md 8 · lg 12 · xl 16 · xxl 20 · xxxl 24 · huge 32; screen/card padding 18/20; card gap 12; chip gap 8; content max width 560 |
+| Radius | card 28 · tile 24 · button / chip pill · icon tile 18 · nav 36 · input 16 · toast 18 · QR 20 |
+| Hit targets | buttons / icon buttons / chips 48 · nav 64 tall, inset 14, five equal full-height slots (≥ 56 wide) with a 64 × 32 primary indicator behind the active icon and the label beneath · switch 52 × 30 |
+| Other | progress bar 10 · icon tile 44 · empty-state tile 64 · QR 200 · viewfinder 300 |
 
 ## 4. Typography (`AppType`, bundled Figtree)
 
@@ -159,6 +164,24 @@ Logging success uses one medium success cue. Undo uses one select cue after a
 successful undo. A newly reached goal uses a once-per-day success cue. Viewing
 passive progress does not trigger haptics.
 
+## 5.2 Soft Clay foundations
+
+`ClayDepth` defines `flat`, `calm`, `raised`, and `pressed` treatments.
+`ClayTokens` is a theme extension available as `context.clay`; it owns the
+light-mode shadow sets and the dark-mode rim token. Dark surfaces remain free
+of shadows and gradients. `ClayAccents`, available as `context.accents`, holds
+the Water, Steps, Movement, and Note tint/ink pairs. Accent ink, text, and
+muted-text contrast is checked against each pair.
+
+`ClaySurface` in `app/lib/theme/clay_surface.dart` is the only widget that
+paints clay shadows, gradients, or dark raised rims. Light calm and raised
+surfaces use two soft shadows and a faint directional gradient. Dark surfaces
+use tonal fills; raised surfaces add a subtle top and leading rim. Existing
+`Pressable` supplies interaction scale feedback. Ordinary cards and tiles
+default to `calm`; Home, entry, and primary Wellness habit tiles opt into
+`raised`. Calm depth also applies to report/history cards, profile, sharing,
+settings, and legal content.
+
 ## 6. Component kit (`app/lib/core/widgets/widgets.dart`)
 
 | Area | Widgets |
@@ -180,5 +203,7 @@ save entries.
 `app/test/design_system_test.dart` checks: palette equals the table above,
 contrast thresholds, 48 dp targets for buttons / icon buttons / switches,
 chip heights, nav item size, and that `lib/` contains no `BackdropFilter`,
-`ImageFilter.blur`, `BoxShadow` (outside `app_tokens.dart`), gradients
-(outside the shimmer), hex colour literals or `Colors.*` swatches.
+`ImageFilter.blur`, unscoped `BoxShadow` (outside `app_tokens.dart`,
+`ai_surface.dart`, `clay_tokens.dart`, and `clay_surface.dart`), gradients
+(outside the shimmer and `clay_surface.dart`), hex colour literals outside
+theme token files, or `Colors.*` swatches outside the theme.

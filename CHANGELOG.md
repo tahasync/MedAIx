@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.2 — 2026-12-02
+
+- Fix onboarding choice wrapping, Wellness chip sizing and navigation overlap,
+  and the weekly goal-completion marker.
+- Show CBC trends across reports on Home and include high- and low-attention
+  markers together when both are available.
+- Align project documentation with the Scrum Master, Flutter frontend, and
+  QA/documentation/deployment ownership agreed for the FYP team.
+- Update the release workflow so a rebuilt tag replaces the existing APK asset.
+- Run API tests and deployment checks for version tags, including `v0.2.2`.
+
+See [`release-notes/v0.2.2.md`](release-notes/v0.2.2.md) for the user-facing
+release notes.
+
 ## 0.2.1 — 2026-12-01
 
 - Keep the Sprint 6 build gate and include optional Health Connect step import

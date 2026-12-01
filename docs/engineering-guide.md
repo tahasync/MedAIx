@@ -3,6 +3,11 @@
 MedAIx turns a photographed lab report into plain-language explanations for
 patients. Two codebases live here:
 
+**Team ownership:** Suleman Ahmad is Scrum Master and owns FastAPI/backend and
+AI/ML integration. Muhammad Taha Naeem owns Flutter frontend delivery. Adil
+Hayat Khan owns QA, project documentation, deployment coordination, and CI/CD
+evidence. See [roadmap.md](roadmap.md) for sprint assignments and status.
+
 - `api/` — FastAPI + Tesseract OCR + SciSpaCy-backed medical-term simplification.
   SciSpaCy's small biomedical model runs locally for tokenization, sentence
   segmentation and entity recognition; glossary output remains deterministic.
@@ -24,7 +29,9 @@ Changes stay local until the owner decides to publish.
 app/lib/
   main.dart                 ProviderScope → BootSplash → MaterialApp.router
   theme/   app_colors.dart  AppColors ThemeExtension (all colour tokens) + Brand
-           app_tokens.dart  AppSpace / AppRadius / AppSize / AppMotion / AppType / AppShadow
+           app_tokens.dart  AppSpace / AppRadius / AppSize / AppMotion / AppType
+           clay_tokens.dart ClayDepth / ClayTokens / ClayAccents
+           clay_surface.dart Shared Soft Clay surface painter
            app_theme.dart   AppTheme.light / .dark built from AppColors
            ai_surface.dart automated-content surface exceptions
   core/    router.dart      go_router: StatefulShellRoute (tabs per sprint) + AppShell gate
@@ -84,7 +91,7 @@ safe move; no broad split is bundled into the component refactors above.
 - Auth is Firebase (email/password + Google) via `AuthGateway`; the router
   redirects to `/sign-in` without a session. `AppShell` shows onboarding until
   the profile is complete or the user skipped.
-- **Sprint gating.** Delivery follows `docs/roadmap.md` one epic per sprint.
+- **Sprint gating.** Delivery follows [`roadmap.md`](roadmap.md), one epic per sprint.
   `core/features.dart` reads `MEDAIX_SPRINT` (default 5 = the current sprint)
   and `featuresProvider` hides every tab, Home tile, Settings row and route
   from a later sprint (wellness 4, meds 9, scan 10, doctor match 11, share 12,
@@ -111,7 +118,8 @@ flutter test             # all green
 
 - `test/design_system_test.dart` is the design guard: palette drift, WCAG
   contrast, 48 dp hit targets, and source scans for `BackdropFilter`, blur,
-  gradients, `BoxShadow`, hex literals and `Colors.*` swatches. `ai_surface.dart` is the only additional allow-listed visual exception. Keep it green;
+  scoped clay and shimmer effects, hex literals and `Colors.*` swatches.
+  Automated surfaces keep their separate visual exceptions. Keep it green;
   do not add exemptions without a token-level reason.
 - `test/support/test_app.dart` gives `testApp()`, `testAppAt(route)`,
   `testScreen(widget)` and `fakeOverrides(...)` with zero-latency fakes.
@@ -129,16 +137,16 @@ the mockup disagree, the mockup wins.
 
 - No `BackdropFilter`, no `ImageFilter.blur`, no translucent cards, and no
   frosted sheets.
-- **No gradients, blur, or decorative shadows.** The skeleton shimmer is the
-  only gradient. `AppShadow.nav` is light-mode only; dark navigation uses a
-  top hairline. Automated content has three exceptions, all implemented in
+- Blur remains prohibited. Clay shadows and gradients are built only in the
+  clay theme files; the skeleton shimmer retains its scoped gradient.
+  Automated content has three exceptions, all implemented in
   `theme/ai_surface.dart`: a solid `aiTint`, a 1.5 px `ai` border, and a dark
   `aiGlow` on a busy automated action button only.
-- Depth comes from tone: `background` → `surface` (cards) → `surfaceModal`
-  (dialogs and bottom sheets). Light cards use a 1 px `hairline` border. Dark
-  mode has no black shadows.
-- Radii: card 24, tile 22, button 24 (pill), chip 17, icon tile 14, nav 32.
-  Screen and card padding 18, card gap 12.
+- Depth comes from tone and the clay depth tokens: calm light cards keep a
+  1 px `hairline`; raised light surfaces use two soft shadows and a faint
+  gradient. Dark surfaces have no shadows and raised surfaces use a rim.
+- Radii: card 28, tile 24, button/chip pill, icon tile 18, nav 36. Screen/card
+  padding 18/20, card gap 12.
 
 ### 3b. Colour and type tokens
 

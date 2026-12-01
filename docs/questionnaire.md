@@ -1,5 +1,9 @@
 # MedAIx — Account Creation Questionnaire (short version)
 
+**Accountability:** Muhammad Taha Naeem owns the Flutter questionnaire flow;
+Suleman Ahmad owns profile API integration; Adil Hayat Khan owns QA and
+documentation of consent and validation behavior.
+
 Goal: a new user is inside the app in about **90 seconds**. Only questions that the app cannot work safely without are asked at sign-up. Everything else is asked later, at the moment it is useful, so nobody quits at the start.
 
 **Rules**

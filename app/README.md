@@ -2,6 +2,10 @@
 
 The Flutter client for MedAIx. The current integration baseline is Sprint 6.
 
+**Ownership:** Muhammad Taha Naeem leads Flutter frontend delivery. Suleman
+Ahmad owns backend/API work and Scrum ceremonies. Adil Hayat Khan owns QA,
+documentation, deployment coordination, and CI/CD evidence.
+
 - **Sprint 1:** camera capture with an explained runtime permission, report
   file selection, English-only OCR progress, results, and recovery states,
   alongside the API health check.
@@ -107,7 +111,9 @@ dialog to installed users; GitHub must publish the signed APK first.
 | --- | --- |
 | `lib/main.dart` | `ProviderScope` → `BootSplash` → `MaterialApp.router` (text scale clamped 0.8–2.0) |
 | `lib/theme/app_colors.dart` | `AppColors` ThemeExtension — every colour token for dark and light — plus the locked `Brand` palette |
-| `lib/theme/app_tokens.dart` | `AppSpace`, `AppRadius`, `AppSize`, `AppMotion`, `AppType`, `AppShadow` |
+| `lib/theme/app_tokens.dart` | `AppSpace`, `AppRadius`, `AppSize`, `AppMotion`, `AppType` |
+| `lib/theme/clay_tokens.dart` | `ClayTokens`, `ClayAccents`, `ClayDepth`, `context.clay`, and `context.accents` |
+| `lib/theme/clay_surface.dart` | Shared surface depth painter for Soft Clay components |
 | `lib/theme/app_theme.dart` | `AppTheme.light` / `.dark` built from the tokens; flat Material 3 component themes |
 | `lib/core/features.dart` | `FeatureFlags` / `featuresProvider`: sprint gating driven by `MEDAIX_SPRINT` |
 | `lib/core/router.dart` | go_router: `StatefulShellRoute` with the tabs of the current sprint, nested sub-routes, short-path aliases, sign-in redirect and the onboarding gate (`AppShell`) |
@@ -121,19 +127,19 @@ dialog to installed users; GitHub must publish the signed APK first.
 | `lib/data/prefs/` | SharedPreferences-backed settings (theme mode, reminders, onboarding seen) |
 | `lib/features/<feature>/{data,providers,ui}` | auth, onboarding, home, reports (list / upload / report / trends), meds (list / scan), wellness, doctor, share (QR / doctor portal), settings (settings / reminders), profile, gallery |
 | `test/support/test_app.dart` | `testApp()`, `testAppAt(route)`, `testScreen(widget)` and zero-latency `fakeOverrides()` |
-| `test/design_system_test.dart` | Palette / contrast / hit-target / no-blur-no-gradient guards |
+| `test/design_system_test.dart` | Palette, contrast, hit-target, theme-depth, and scoped-effect guards |
 
 ## Design system
 
-Flat, minimal and production-oriented; the visual source of truth is
+Ink & Paper tokens with Soft Clay depth; the visual source of truth is
 [`design/medaix-mockup.html`](../design/medaix-mockup.html) and the rules are in
 [`engineering-guide.md`](../docs/engineering-guide.md) §3 with the implemented tokens documented in
 [`docs/design-system.md`](../docs/design-system.md). In short:
 
-- No `BackdropFilter`, blur or gradients. The light floating navigation may
-  use `AppShadow.nav`; dark mode has no black shadows. Surfaces step from
-  `background` → `surface` → `surfaceModal`.
-- Light cards use a 1 px hairline. Automated content uses the solid tint and
+- No `BackdropFilter` or blur. Clay shadows and gradients are scoped to the
+  clay theme files; dark mode has no shadows and uses a subtle raised rim.
+  Surfaces step from `background` → `surface` → `surfaceModal`.
+- Calm cards use a 1 px light hairline. Automated content uses the solid tint and
   border in `theme/ai_surface.dart`; glow is reserved for a busy automated
   action button in dark mode.
 - **One colour source.** Widgets read `context.colors.<token>`; there are no

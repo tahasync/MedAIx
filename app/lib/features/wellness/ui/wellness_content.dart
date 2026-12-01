@@ -35,198 +35,220 @@ List<Widget> wellnessContent(
   required ValueChanged<bool>? onFastingChanged,
   required Set<String> fastingDates,
   required Map<FastingBucket, int> fastingWaterBuckets,
-}) => [
-  WellnessHero(day: day, isZero: _isZeroDay(day), fastingDay: fastingDay),
-  const SizedBox(height: AppSpace.md),
-  WellnessWeekStrip(
-    days: weekDays,
-    loading: weekLoading,
-    onDaySelected: onOpenDay,
-    fastingDates: fastingDates,
-  ),
-  if (fastingAvailable)
-    AppCard(
-      child: ListRow(
-        title: 'Fasting today',
-        subtitle: 'Device only. Goals pause for this day.',
-        trailing: AppSwitch(
-          value: fastingDay,
-          label: 'Fasting today',
-          onChanged: onFastingChanged,
+}) {
+  final accents = context.accents;
+  return [
+    WellnessHero(day: day, isZero: _isZeroDay(day), fastingDay: fastingDay),
+    const SizedBox(height: AppSpace.md),
+    WellnessWeekStrip(
+      days: weekDays,
+      loading: weekLoading,
+      onDaySelected: onOpenDay,
+      fastingDates: fastingDates,
+    ),
+    if (fastingAvailable)
+      AppCard(
+        depth: ClayDepth.calm,
+        child: ListRow(
+          title: 'Fasting today',
+          subtitle: 'Device only. Goals pause for this day.',
+          trailing: AppSwitch(
+            value: fastingDay,
+            label: 'Fasting today',
+            onChanged: onFastingChanged,
+          ),
         ),
       ),
-    ),
-  const SectionTitle('Habits'),
-  BentoGrid(
-    children: [
-      BentoTile(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            HabitTile(
-              icon: LucideIcons.droplet,
-              title: 'Water',
-              value: formatThousands(day.waterMl),
-              detail: day.waterGoalMl == null
-                  ? 'ml logged today'
-                  : fastingDay
-                  ? 'ml logged today'
-                  : 'of ${formatThousands(day.waterGoalMl!)} ml',
-              fluidLimit: day.waterGoalMl == null,
-              progress:
-                  fastingDay || day.waterGoalMl == null || day.waterGoalMl! <= 0
-                  ? null
-                  : day.waterProgress,
-              progressLabel: _waterSemantics(day),
-              goalReached:
-                  !fastingDay &&
-                  day.waterGoalMl != null &&
-                  day.waterGoalMl! > 0 &&
-                  day.waterProgress >= 1,
-              pendingSync: day.pendingSyncCount > 0,
-              actions: [
-                QuickAddOption(
-                  label: '+$kWaterStepMl',
-                  semanticsLabel: 'Add $kWaterStepMl millilitres of water',
-                  onTap: () => onAddWater(kWaterStepMl),
-                ),
-                QuickAddOption(
-                  label: '+500',
-                  semanticsLabel: 'Add 500 millilitres of water',
-                  onTap: () => onAddWater(500),
-                ),
-                QuickAddOption(
-                  label: 'Custom…',
-                  semanticsLabel: 'Add a custom amount of water',
-                  onTap: onOpenWater,
-                ),
-              ],
-            ),
-            if (fastingDay && fastingWaterBuckets.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.sm),
-              for (final FastingBucket bucket in FastingBucket.values)
-                if ((fastingWaterBuckets[bucket] ?? 0) > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                    child: Text(
-                      '${_fastingBucketName(bucket)} · ${formatThousands(fastingWaterBuckets[bucket]!)} ml',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.colors.muted,
+    const SectionTitle('Habits'),
+    BentoGrid(
+      children: [
+        BentoTile(
+          accent: accents.water,
+          depth: ClayDepth.raised,
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HabitTile(
+                accent: accents.water,
+                icon: LucideIcons.droplet,
+                title: 'Water',
+                value: formatThousands(day.waterMl),
+                detail: day.waterGoalMl == null
+                    ? 'ml logged today'
+                    : fastingDay
+                    ? 'ml logged today'
+                    : 'of ${formatThousands(day.waterGoalMl!)} ml',
+                fluidLimit: day.waterGoalMl == null,
+                progress:
+                    fastingDay ||
+                        day.waterGoalMl == null ||
+                        day.waterGoalMl! <= 0
+                    ? null
+                    : day.waterProgress,
+                progressLabel: _waterSemantics(day),
+                goalReached:
+                    !fastingDay &&
+                    day.waterGoalMl != null &&
+                    day.waterGoalMl! > 0 &&
+                    day.waterProgress >= 1,
+                pendingSync: day.pendingSyncCount > 0,
+                actions: [
+                  QuickAddOption(
+                    label: '+$kWaterStepMl',
+                    semanticsLabel: 'Add $kWaterStepMl millilitres of water',
+                    onTap: () => onAddWater(kWaterStepMl),
+                  ),
+                  QuickAddOption(
+                    label: '+500',
+                    semanticsLabel: 'Add 500 millilitres of water',
+                    onTap: () => onAddWater(500),
+                  ),
+                  QuickAddOption(
+                    label: 'Custom…',
+                    semanticsLabel: 'Add a custom amount of water',
+                    onTap: onOpenWater,
+                  ),
+                ],
+              ),
+              if (fastingDay && fastingWaterBuckets.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.sm),
+                for (final FastingBucket bucket in FastingBucket.values)
+                  if ((fastingWaterBuckets[bucket] ?? 0) > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                      child: Text(
+                        '${_fastingBucketName(bucket)} · ${formatThousands(fastingWaterBuckets[bucket]!)} ml',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.colors.muted,
+                        ),
                       ),
                     ),
-                  ),
-            ],
-          ],
-        ),
-      ),
-      BentoTile(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: HabitTile(
-          icon: LucideIcons.footprints,
-          title: 'Steps',
-          value: formatThousands(day.steps),
-          detail: !fastingDay && day.stepGoal > 0
-              ? 'of ${formatThousands(day.stepGoal)} steps'
-              : 'steps logged today',
-          progress: !fastingDay && day.stepGoal > 0 ? day.stepProgress : null,
-          progressLabel: _stepsSemantics(day),
-          goalReached: !fastingDay && day.stepGoal > 0 && day.stepProgress >= 1,
-          pendingSync: day.pendingSyncCount > 0,
-          actions: [
-            QuickAddOption(
-              label: '+1,000',
-              semanticsLabel: 'Add 1,000 steps',
-              onTap: () => onLogSteps(1000),
-            ),
-            QuickAddOption(
-              label: '+500',
-              semanticsLabel: 'Add 500 steps',
-              onTap: () => onLogSteps(500),
-            ),
-            QuickAddOption(
-              label: 'Custom…',
-              semanticsLabel: 'Add a custom number of steps',
-              onTap: onOpenSteps,
-            ),
-          ],
-        ),
-      ),
-      BentoTile(
-        span: 2,
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: HabitTile(
-          icon: LucideIcons.heartPulse,
-          title: 'Movement',
-          value: day.exerciseLabel == null
-              ? 'No activity logged today'
-              : '${day.exerciseLabel} · ${day.exerciseMinutes} min today',
-          detail: day.exerciseLabel == null ? '' : 'Activity logged today',
-          goalReached: !fastingDay && day.exerciseLabel != null,
-          pendingSync: day.pendingSyncCount > 0,
-          actions: [
-            QuickAddOption(
-              label: 'Walk\n10 min',
-              semanticsLabel: 'Log a 10 minute walk',
-              onTap: () => onLogActivity('Walk', 10),
-            ),
-            QuickAddOption(
-              label: 'Stretch\n10 min',
-              semanticsLabel: 'Log 10 minutes of stretching',
-              onTap: () => onLogActivity('Stretch', 10),
-            ),
-            QuickAddOption(
-              label: 'Other…',
-              semanticsLabel: 'Log another activity',
-              onTap: onOpenMovement,
-            ),
-          ],
-        ),
-      ),
-      BentoTile(
-        span: 2,
-        child: CheckInTile(value: day.checkIn, onSave: onSaveCheckIn),
-      ),
-      BentoTile(
-        child: HabitTile(
-          icon: LucideIcons.moon,
-          title: 'Sleep',
-          value: day.sleepMinutes == null
-              ? 'No sleep logged'
-              : formatSleep(day.sleepMinutes!),
-          detail: day.sleepMinutes == null ? 'Log only' : 'Logged today',
-          actions: [
-            for (final int minutes in const <int>[360, 420, 480])
-              QuickAddOption(
-                label: '${minutes ~/ 60} h',
-                semanticsLabel: 'Log ${minutes ~/ 60} hours of sleep',
-                onTap: () => onSaveSleep(minutes),
-              ),
-            QuickAddOption(
-              label: 'Custom…',
-              semanticsLabel: 'Log custom sleep duration',
-              onTap: onOpenSleep,
-            ),
-          ],
-        ),
-      ),
-      if (!fastingDay)
-        BentoTile(
-          span: 2,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const CardTag(
-                icon: LucideIcons.lightbulb,
-                label: 'A note for today',
-              ),
-              Text(day.dailyTip, style: Theme.of(context).textTheme.bodyMedium),
+              ],
             ],
           ),
         ),
-    ],
-  ),
-];
+        BentoTile(
+          accent: accents.steps,
+          depth: ClayDepth.raised,
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: HabitTile(
+            accent: accents.steps,
+            icon: LucideIcons.footprints,
+            title: 'Steps',
+            value: formatThousands(day.steps),
+            detail: !fastingDay && day.stepGoal > 0
+                ? 'of ${formatThousands(day.stepGoal)} steps'
+                : 'steps logged today',
+            progress: !fastingDay && day.stepGoal > 0 ? day.stepProgress : null,
+            progressLabel: _stepsSemantics(day),
+            goalReached:
+                !fastingDay && day.stepGoal > 0 && day.stepProgress >= 1,
+            pendingSync: day.pendingSyncCount > 0,
+            actions: [
+              QuickAddOption(
+                label: '+1,000',
+                semanticsLabel: 'Add 1,000 steps',
+                onTap: () => onLogSteps(1000),
+              ),
+              QuickAddOption(
+                label: '+500',
+                semanticsLabel: 'Add 500 steps',
+                onTap: () => onLogSteps(500),
+              ),
+              QuickAddOption(
+                label: 'Custom…',
+                semanticsLabel: 'Add a custom number of steps',
+                onTap: onOpenSteps,
+              ),
+            ],
+          ),
+        ),
+        BentoTile(
+          span: 2,
+          accent: accents.movement,
+          depth: ClayDepth.raised,
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: HabitTile(
+            accent: accents.movement,
+            icon: LucideIcons.heartPulse,
+            title: 'Movement',
+            value: day.exerciseLabel == null
+                ? 'No activity logged today'
+                : '${day.exerciseLabel} · ${day.exerciseMinutes} min today',
+            detail: day.exerciseLabel == null ? '' : 'Activity logged today',
+            goalReached: !fastingDay && day.exerciseLabel != null,
+            pendingSync: day.pendingSyncCount > 0,
+            actions: [
+              QuickAddOption(
+                label: 'Walk\n10 min',
+                semanticsLabel: 'Log a 10 minute walk',
+                onTap: () => onLogActivity('Walk', 10),
+              ),
+              QuickAddOption(
+                label: 'Stretch\n10 min',
+                semanticsLabel: 'Log 10 minutes of stretching',
+                onTap: () => onLogActivity('Stretch', 10),
+              ),
+              QuickAddOption(
+                label: 'Other…',
+                semanticsLabel: 'Log another activity',
+                onTap: onOpenMovement,
+              ),
+            ],
+          ),
+        ),
+        BentoTile(
+          span: 2,
+          depth: ClayDepth.calm,
+          child: CheckInTile(value: day.checkIn, onSave: onSaveCheckIn),
+        ),
+        BentoTile(
+          depth: ClayDepth.calm,
+          child: HabitTile(
+            icon: LucideIcons.moon,
+            title: 'Sleep',
+            value: day.sleepMinutes == null
+                ? 'No sleep logged'
+                : formatSleep(day.sleepMinutes!),
+            detail: day.sleepMinutes == null ? 'Log only' : 'Logged today',
+            actions: [
+              for (final int minutes in const <int>[360, 420, 480])
+                QuickAddOption(
+                  label: '${minutes ~/ 60} h',
+                  semanticsLabel: 'Log ${minutes ~/ 60} hours of sleep',
+                  onTap: () => onSaveSleep(minutes),
+                ),
+              QuickAddOption(
+                label: 'Custom…',
+                semanticsLabel: 'Log custom sleep duration',
+                onTap: onOpenSleep,
+              ),
+            ],
+          ),
+        ),
+        if (!fastingDay)
+          BentoTile(
+            span: 2,
+            depth: ClayDepth.calm,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CardTag(
+                  icon: LucideIcons.lightbulb,
+                  label: 'A note for today',
+                ),
+                Text(
+                  day.dailyTip,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  ];
+}
 
 String formatSleep(int minutes) {
   if (minutes <= 0) return '0 min';

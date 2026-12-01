@@ -28,6 +28,7 @@ class WellnessHero extends StatelessWidget {
     final int score = day.habitScore;
     if (fastingDay) {
       return AppCard(
+        depth: ClayDepth.calm,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -74,6 +75,7 @@ class WellnessHero extends StatelessWidget {
             constraints.maxWidth < 340 ||
             MediaQuery.textScalerOf(context).scale(1) >= 1.5;
         return AppCard(
+          depth: ClayDepth.raised,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

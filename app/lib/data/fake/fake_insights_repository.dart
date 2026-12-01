@@ -15,6 +15,8 @@ class FakeInsightsRepository implements InsightsRepository {
       marker: 'HbA1c',
     ),
     this.reportsCount = 4,
+    this.includeAttention = true,
+    this.additionalTrends = const <MarkerTrend>[],
   });
 
   final Duration latency;
@@ -22,6 +24,8 @@ class FakeInsightsRepository implements InsightsRepository {
 
   /// Fewer than two reports means "not enough data" everywhere.
   final int reportsCount;
+  final bool includeAttention;
+  final List<MarkerTrend> additionalTrends;
 
   bool get _needsReports => reportsCount < 2;
 
@@ -65,7 +69,7 @@ class FakeInsightsRepository implements InsightsRepository {
           unit: series[0].unit,
           focus: true,
           direction: TrendDirection.rising,
-          latestStatus: ValueStatus.error,
+          latestStatus: includeAttention ? ValueStatus.error : ValueStatus.ok,
           pointCount: series[0].points.length,
           series: series[0],
         ),
@@ -87,6 +91,7 @@ class FakeInsightsRepository implements InsightsRepository {
           pointCount: series[2].points.length,
           series: series[2],
         ),
+        ...additionalTrends,
       ],
     );
   }

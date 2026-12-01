@@ -7,6 +7,7 @@ import 'package:tahasync_medaix/features/wellness/data/wellness_repository.dart'
 import 'package:tahasync_medaix/features/wellness/ui/wellness_content.dart';
 import 'package:tahasync_medaix/features/wellness/ui/wellness_screen.dart';
 import 'package:tahasync_medaix/theme/app_theme.dart';
+import 'package:tahasync_medaix/theme/clay_surface.dart';
 
 import 'support/test_app.dart';
 
@@ -277,6 +278,14 @@ void main() {
           .toList();
       expect(actionWidths, isNotEmpty);
       expect(actionWidths, everyElement(64));
+      final Finder firstChip = find
+          .descendant(of: tile, matching: find.byType(AppChip))
+          .first;
+      final Finder surface = find.descendant(
+        of: firstChip,
+        matching: find.byType(ClaySurface),
+      );
+      expect(tester.getSize(surface).width, 64);
     }
     expect(
       tester
@@ -350,6 +359,16 @@ void main() {
       find.bySemanticsLabel('Monday, 100 percent, goal reached'),
       findsOneWidget,
     );
+    final Finder dayButton = find.ancestor(
+      of: find.text('Mon'),
+      matching: find.byType(InkWell),
+    );
+    final Rect ring = tester.getRect(
+      find.descendant(of: dayButton, matching: find.byType(CustomPaint)).first,
+    );
+    final Rect check = tester.getRect(find.byIcon(Icons.check_rounded));
+    expect(check.center.dx, lessThanOrEqualTo(ring.right + 1));
+    expect(check.center.dx, greaterThanOrEqualTo(ring.left));
   });
 
   for (final int loggedCount in <int>[0, 3, 7]) {

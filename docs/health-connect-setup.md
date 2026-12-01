@@ -1,5 +1,9 @@
 # Health Connect setup
 
+**Accountability:** Muhammad Taha Naeem owns the Flutter permission and import
+flow; Suleman Ahmad owns related API behavior; Adil Hayat Khan owns device,
+privacy, and release-readiness verification.
+
 ## Current implementation
 
 The optional integration is behind `MEDAIX_HEALTH_CONNECT` and is disabled by

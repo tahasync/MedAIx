@@ -1,5 +1,9 @@
 # MedAIx security audit checklist
 
+**Accountability:** Adil Hayat Khan leads QA and security verification;
+Suleman Ahmad owns backend remediation; Muhammad Taha Naeem owns Flutter
+client-side security and privacy behavior.
+
 Audit date: 2026-11-28
 Scope: local source tree and offline SQLite tests, plus read-only requests to
 the public Render `/health` endpoint. No Neon database was contacted. This is

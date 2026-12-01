@@ -4,7 +4,9 @@
 |---|---|
 | Status | Draft for owner review |
 | Date | 2 Nov 2026 |
-| Owner | Muhammad Taha (Scrum Master, Flutter lead) |
+| Flutter UX owner | Muhammad Taha Naeem |
+| Scrum Master / backend and AI/ML | Suleman Ahmad |
+| QA, documentation, and deployment | Adil Hayat Khan |
 | Applies to | `app/` (Flutter) and a small static public site (`site/`) |
 | Depends on | Sprint 5 corrections and the corrected light/dark palette (tokens `surface`, `surfaceModal`, `ai`, `aiFill`, `outlineStrong`, …) from `correction.md` / `master-prompt.md` |
 | Does **not** change | Sprint gating (`kBuildSprint = 5`), API contract (additive only), Brand constants, later-sprint features |

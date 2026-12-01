@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 import 'app_tokens.dart';
+import 'clay_tokens.dart';
 
 export 'app_colors.dart';
 export 'app_tokens.dart';
+export 'clay_tokens.dart';
 
 abstract final class AppTheme {
   static ThemeData get light => build(AppColors.light);
@@ -436,7 +438,11 @@ abstract final class AppTheme {
           ),
         ),
       ),
-      extensions: <ThemeExtension<dynamic>>[c],
+      extensions: <ThemeExtension<dynamic>>[
+        c,
+        ClayTokens.forColors(c),
+        c.isDark ? ClayAccents.dark : ClayAccents.light,
+      ],
     );
   }
 }

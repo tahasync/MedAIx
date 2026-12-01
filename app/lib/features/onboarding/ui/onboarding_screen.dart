@@ -221,6 +221,7 @@ class _AccountStepState extends ConsumerState<_AccountStep> {
         ),
         const SizedBox(height: AppSpace.lg),
         AppCard(
+          depth: ClayDepth.raised,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -232,6 +232,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   Widget _signInCard() {
     return AppCard(
+      depth: ClayDepth.raised,
       child: Form(
         key: _form,
         autovalidateMode: _validateLive
@@ -334,6 +335,7 @@ class _NotConfiguredCard extends StatelessWidget {
     final c = context.colors;
     final TextTheme text = Theme.of(context).textTheme;
     return AppCard(
+      depth: ClayDepth.raised,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

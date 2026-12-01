@@ -191,6 +191,23 @@ void main() {
       await _expect(tester, find.text('Back'), present: false);
     });
 
+    testWidgets('condition choices wrap into rows instead of one column', (
+      tester,
+    ) async {
+      await _pump(tester);
+
+      final Finder diabetes = _chip('Diabetes').first;
+      final Finder hypertension = _chip('Hypertension').first;
+      await _reveal(tester, diabetes);
+      await _reveal(tester, hypertension);
+
+      expect(
+        (tester.getTopLeft(diabetes).dy - tester.getTopLeft(hypertension).dy)
+            .abs(),
+        lessThan(1),
+      );
+    });
+
     testWidgets('None and Prefer not to say clear the other chips', (
       tester,
     ) async {

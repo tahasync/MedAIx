@@ -138,7 +138,7 @@ class AppScreen extends ConsumerWidget {
       });
     }
     final double bottomInset = insetForNav
-        ? AppSize.navClearance
+        ? AppSize.navClearance + MediaQuery.paddingOf(context).bottom
         : AppSpace.xxxl + MediaQuery.paddingOf(context).bottom;
 
     Widget list = ListView(

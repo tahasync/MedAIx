@@ -223,7 +223,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 for (final LabReport r in visible)
                   ListRow(
                     key: ValueKey<int>(r.id),
-                    leading: const IconTile(icon: LucideIcons.fileText),
+                    leading: const IconTile(
+                      icon: LucideIcons.fileText,
+                      depth: ClayDepth.flat,
+                    ),
                     title: r.title,
                     titleBold: true,
                     subtitle: r.dateLabel,

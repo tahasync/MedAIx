@@ -1,5 +1,9 @@
 # On-device privacy notes
 
+**Accountability:** Adil Hayat Khan maintains privacy documentation and QA
+evidence; Suleman Ahmad owns API-side data handling; Muhammad Taha Naeem owns
+Flutter-side data flows and user controls.
+
 ## Wellness data
 
 Water, steps, movement, check-in scores, optional check-in notes, and sleep

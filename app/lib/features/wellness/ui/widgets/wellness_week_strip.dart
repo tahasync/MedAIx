@@ -104,30 +104,49 @@ class _WeekDayButton extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    CustomPaint(
-                      size: const Size.square(30),
-                      painter: _WeekRingPainter(
-                        progress: score / 100,
-                        track: context.colors.surface2,
-                        outer: context.colors.ok,
-                        fill: color,
-                        fastingDay: fastingDay,
+                SizedBox(
+                  width: 48,
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: 30,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          CustomPaint(
+                            size: const Size.square(30),
+                            painter: _WeekRingPainter(
+                              progress: score / 100,
+                              track: context.colors.surface2,
+                              outer: context.colors.ok,
+                              fill: color,
+                              fastingDay: fastingDay,
+                            ),
+                          ),
+                          if (goalReached)
+                            Positioned(
+                              top: -AppSpace.xxs,
+                              right: -AppSpace.xxs,
+                              child: Container(
+                                width: AppSize.iconSmall,
+                                height: AppSize.iconSmall,
+                                decoration: BoxDecoration(
+                                  color: context.colors.surface,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: context.colors.primary,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.check_rounded,
+                                  size: AppSize.iconTiny,
+                                  color: context.colors.primary,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (goalReached)
-                      Positioned(
-                        top: -AppSpace.xxs,
-                        right: -AppSpace.xxs,
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: AppSize.iconTiny,
-                          color: color,
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: AppSpace.xxs),
                 Container(

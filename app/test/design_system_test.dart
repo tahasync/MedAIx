@@ -1,7 +1,7 @@
 /// Design-system guards (docs/design-system.md §7): the palette matches
 /// the mockup exactly, text/background pairs clear WCAG AA in both themes,
-/// interactive components meet the 48 dp hit target, and `lib/` contains no
-/// blur, shadow, gradient or hex-literal escape hatches.
+/// interactive components meet the 48 dp hit target, and `lib/` keeps blur
+/// prohibited and clay/shimmer effects restricted to their theme/loaders.
 library;
 
 import 'dart:io';
@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tahasync_medaix/core/widgets/widgets.dart';
 import 'package:tahasync_medaix/theme/ai_surface.dart';
 import 'package:tahasync_medaix/theme/app_theme.dart';
+import 'package:tahasync_medaix/theme/clay_surface.dart';
 
 import 'support/test_app.dart';
 
@@ -110,6 +111,32 @@ void main() {
       expect(AppColors.dark.aiGlow.toARGB32(), 0x409B4A8B);
       expect(AppColors.light.aiGlow.toARGB32(), 0x409B4A8B);
     });
+
+    test('clay extensions are registered and interpolate', () {
+      final ClayTokens light = AppTheme.light.extension<ClayTokens>()!;
+      final ClayTokens dark = AppTheme.dark.extension<ClayTokens>()!;
+      expect(light.isDark, isFalse);
+      expect(light.raisedShadows, hasLength(2));
+      expect(dark.isDark, isTrue);
+      expect(dark.calmShadows, isEmpty);
+      expect(dark.raisedShadows, isEmpty);
+      expect(dark.pressedShadows, isEmpty);
+      expect(light.copyWith(isDark: true).isDark, isTrue);
+      expect(light.lerp(dark, 0).rim, light.rim);
+      expect(light.lerp(dark, 1).rim, dark.rim);
+
+      final ClayAccents lightAccents = AppTheme.light.extension<ClayAccents>()!;
+      final ClayAccents darkAccents = AppTheme.dark.extension<ClayAccents>()!;
+      expect(lightAccents.water.tint, ClayAccents.light.water.tint);
+      expect(
+        lightAccents.lerp(darkAccents, 1).water.ink,
+        darkAccents.water.ink,
+      );
+      expect(
+        lightAccents.copyWith(note: darkAccents.note).note,
+        darkAccents.note,
+      );
+    });
   });
 
   group('contrast', () {
@@ -197,6 +224,68 @@ void main() {
         }
       }
     });
+
+    test('clay accent ink, text and muted clear each accent tint', () {
+      for (final ClayAccents accents in <ClayAccents>[
+        ClayAccents.light,
+        ClayAccents.dark,
+      ]) {
+        final AppColors colors = accents == ClayAccents.dark
+            ? AppColors.dark
+            : AppColors.light;
+        for (final (String name, ClayAccent accent) in <(String, ClayAccent)>[
+          ('water', accents.water),
+          ('steps', accents.steps),
+          ('movement', accents.movement),
+          ('note', accents.note),
+        ]) {
+          for (final (String role, Color foreground) in <(String, Color)>[
+            ('ink', accent.ink),
+            ('text', colors.text),
+            ('muted', colors.muted),
+          ]) {
+            final double ratio = _contrast(foreground, accent.tint);
+            expect(
+              ratio,
+              greaterThanOrEqualTo(4.5),
+              reason: '$name $role on tint is ${ratio.toStringAsFixed(2)}:1',
+            );
+          }
+        }
+      }
+    });
+  });
+
+  testWidgets('dark clay surfaces stay flat and use only the raised rim', (
+    tester,
+  ) async {
+    for (final ClayDepth depth in ClayDepth.values) {
+      await tester.pumpWidget(
+        testScreen(
+          Scaffold(
+            body: ClaySurface(depth: depth, child: const Text('Clay')),
+          ),
+          themeMode: ThemeMode.dark,
+        ),
+      );
+      final BoxDecoration decoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find.descendant(
+                      of: find.byType(ClaySurface),
+                      matching: find.byType(DecoratedBox),
+                    ),
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(decoration.boxShadow, isEmpty, reason: '$depth');
+      expect(decoration.gradient, isNull, reason: '$depth');
+      expect(
+        decoration.border != null,
+        depth == ClayDepth.raised,
+        reason: '$depth rim',
+      );
+    }
   });
 
   group('hit targets', () {
@@ -246,12 +335,39 @@ void main() {
         tester,
         AppChip(label: 'Diabetes', onTap: () {}),
       );
-      expect(small.height, greaterThanOrEqualTo(AppSize.chip));
+      expect(small.height, greaterThanOrEqualTo(AppSize.button));
+      expect(small.width, greaterThanOrEqualTo(AppSize.button));
+      expect(
+        tester
+            .getSize(
+              find
+                  .descendant(
+                    of: find.byType(AppChip),
+                    matching: find.byType(ClaySurface),
+                  )
+                  .first,
+            )
+            .height,
+        AppSize.chip,
+      );
       final Size large = await sizeOf(
         tester,
         AppChip(label: '30 min', large: true, onTap: () {}),
       );
       expect(large.height, greaterThanOrEqualTo(AppSize.chipLarge));
+      expect(
+        tester
+            .getSize(
+              find
+                  .descendant(
+                    of: find.byType(AppChip),
+                    matching: find.byType(ClaySurface),
+                  )
+                  .first,
+            )
+            .height,
+        AppSize.chipLarge,
+      );
     });
 
     testWidgets(
@@ -337,7 +453,7 @@ void main() {
       );
     });
 
-    testWidgets('nav uses surface2 and a flat hairline in dark mode', (
+    testWidgets('nav uses tone and a rim without dark shadows or gradients', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -363,26 +479,31 @@ void main() {
       await tester.pumpAndSettle();
       final context = tester.element(find.text('Home'));
       final colors = Theme.of(context).extension<AppColors>()!;
-      final nav = tester.widget<Container>(
-        find
-            .byWidgetPredicate(
-              (widget) =>
-                  widget is Container &&
-                  widget.decoration is BoxDecoration &&
-                  (widget.decoration! as BoxDecoration).color ==
-                      colors.surface2,
-            )
-            .first,
-      );
-      final decoration = nav.decoration! as BoxDecoration;
+      final Finder navSurface = find
+          .descendant(
+            of: find.byType(FloatingNav),
+            matching: find.byType(ClaySurface),
+          )
+          .first;
+      final decoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: navSurface,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(decoration.color, colors.surface2);
       expect(decoration.boxShadow, isEmpty);
-      expect(decoration.border!.top.width, 1);
-      expect(decoration.border!.top.color, colors.hairline);
+      expect(decoration.gradient, isNull);
+      expect(decoration.border, isNotNull);
     });
 
-    testWidgets('light nav keeps the surface2 shadow treatment', (
-      tester,
-    ) async {
+    testWidgets('light nav uses its raised clay treatment', (tester) async {
       await tester.pumpWidget(
         testScreen(
           Scaffold(
@@ -406,20 +527,27 @@ void main() {
       final colors = Theme.of(
         tester.element(find.text('Home')),
       ).extension<AppColors>()!;
-      final nav = tester.widget<Container>(
-        find
-            .byWidgetPredicate(
-              (widget) =>
-                  widget is Container &&
-                  widget.decoration is BoxDecoration &&
-                  (widget.decoration! as BoxDecoration).color ==
-                      colors.surface2,
-            )
-            .first,
-      );
-      final decoration = nav.decoration! as BoxDecoration;
-      expect(decoration.boxShadow, AppShadow.nav);
-      expect(decoration.border, isNull);
+      final Finder navSurface = find
+          .descendant(
+            of: find.byType(FloatingNav),
+            matching: find.byType(ClaySurface),
+          )
+          .first;
+      final decoration =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: navSurface,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(decoration.color, colors.surface2);
+      expect(decoration.boxShadow, isNotEmpty);
+      expect(decoration.gradient, isNotNull);
     });
   });
 
@@ -491,10 +619,12 @@ void main() {
       }
     });
 
-    test('shadows stay in tokens and the AI surface file', () {
+    test('shadows stay in approved theme files', () {
       for (final File f in files) {
         if (rel(f).endsWith('theme/app_tokens.dart') ||
-            rel(f).endsWith('theme/ai_surface.dart')) {
+            rel(f).endsWith('theme/ai_surface.dart') ||
+            rel(f).endsWith('theme/clay_tokens.dart') ||
+            rel(f).endsWith('theme/clay_surface.dart')) {
           continue;
         }
         expect(
@@ -505,9 +635,12 @@ void main() {
       }
     });
 
-    test('no gradients outside the skeleton shimmer', () {
+    test('gradients stay in the shimmer and clay surface files', () {
       for (final File f in files) {
-        if (rel(f).endsWith('core/widgets/feedback_loading.dart')) continue;
+        if (rel(f).endsWith('core/widgets/feedback_loading.dart') ||
+            rel(f).endsWith('theme/clay_surface.dart')) {
+          continue;
+        }
         final String src = f.readAsStringSync();
         expect(src, isNot(contains('LinearGradient(')), reason: rel(f));
         expect(src, isNot(contains('RadialGradient(')), reason: rel(f));
@@ -561,7 +694,8 @@ void main() {
       final RegExp hex = RegExp(r'Color\(0x[0-9A-Fa-f]{6,8}\)');
       for (final File f in files) {
         if (rel(f).endsWith('theme/app_colors.dart') ||
-            rel(f).endsWith('theme/app_tokens.dart')) {
+            rel(f).endsWith('theme/app_tokens.dart') ||
+            rel(f).endsWith('theme/clay_tokens.dart')) {
           continue;
         }
         expect(

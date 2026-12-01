@@ -172,6 +172,7 @@ class _OverviewBody extends StatelessWidget {
           TrendDirection.stable => LucideIcons.minus,
           TrendDirection.unavailable => LucideIcons.minus,
         },
+        depth: ClayDepth.flat,
       ),
       trailing: StatusLabel(
         status: t.latestStatus,
@@ -222,6 +223,7 @@ class _MarkerTrendScreen extends ConsumerWidget {
     final AsyncValue<TrendSeries?> series = ref.watch(
       trendSeriesProvider(marker),
     );
+    final AsyncValue<TrendOverview> overview = ref.watch(trendOverviewProvider);
     final TrendSeries? value = series.valueOrNull;
     final int reportCount = value?.points.length ?? 0;
 
@@ -262,18 +264,8 @@ class _MarkerTrendScreen extends ConsumerWidget {
                       onSecondary: () => context.popOrGo(AppRoutes.reports),
                     ),
               data: (s) => s == null || s.points.isEmpty
-                  ? EmptyState(
-                      key: const ValueKey<String>('trend-empty'),
-                      icon: LucideIcons.trendingUp,
-                      title: 'Not enough reports yet',
-                      reason:
-                          'Upload two or more reports with the same value to '
-                          'see how it changes.',
-                      action: PrimaryButton(
-                        label: 'Add a report',
-                        icon: LucideIcons.upload,
-                        onPressed: () => context.go(AppRoutes.upload),
-                      ),
+                  ? _EmptyMarkerTrend(
+                      reportsCount: overview.valueOrNull?.reportsCount ?? 0,
                     )
                   : _TrendBody(key: const ValueKey<String>('trend'), series: s),
             ),
@@ -281,6 +273,37 @@ class _MarkerTrendScreen extends ConsumerWidget {
           const SizedBox(height: AppSpace.xl),
           const AppDisclaimer(),
         ],
+      ),
+    );
+  }
+}
+
+class _EmptyMarkerTrend extends StatelessWidget {
+  const _EmptyMarkerTrend({required this.reportsCount});
+
+  final int reportsCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool needsReports = reportsCount < 2;
+    return EmptyState(
+      key: const ValueKey<String>('trend-empty'),
+      icon: LucideIcons.trendingUp,
+      title: needsReports ? 'Not enough reports yet' : 'No matching readings',
+      reason: needsReports
+          ? reportsCount == 1
+                ? 'You have one report. Add another report with this value '
+                      'to see how it changes.'
+                : 'Add two or more reports with the same value to see how '
+                      'it changes.'
+          : 'This value was not found in the available reports. Trends compare '
+                'the same lab value across reports.',
+      action: PrimaryButton(
+        label: needsReports ? 'Add a report' : 'View all values',
+        icon: needsReports ? LucideIcons.upload : LucideIcons.list,
+        onPressed: () => needsReports
+            ? context.go(AppRoutes.upload)
+            : context.go(AppRoutes.trends),
       ),
     );
   }

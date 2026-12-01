@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 
 /// Mockup `.bar`: 8 high track on `surface2`, primary fill, radius 4.
 class ProgressBar extends StatelessWidget {
@@ -14,12 +15,14 @@ class ProgressBar extends StatelessWidget {
     required this.value,
     this.semanticLabel,
     this.height = AppSize.progressBar,
+    this.fillColor,
   });
 
   /// 0–1.
   final double value;
   final String? semanticLabel;
   final double height;
+  final Color? fillColor;
 
   @override
   Widget build(BuildContext context) {
@@ -29,21 +32,26 @@ class ProgressBar extends StatelessWidget {
       container: true,
       label: semanticLabel,
       value: '${(v * 100).round()}%',
-      child: ClipRRect(
+      child: ClaySurface(
+        depth: ClayDepth.pressed,
+        fill: c.surface2,
         borderRadius: AppRadius.barAll,
-        child: SizedBox(
-          height: height,
-          child: LayoutBuilder(
-            builder: (context, constraints) => Stack(
-              children: [
-                Container(color: c.surface2),
-                AnimatedContainer(
-                  duration: AppMotion.of(context, AppMotion.slow),
-                  curve: AppMotion.curve,
-                  width: constraints.maxWidth * v,
-                  color: c.primary,
-                ),
-              ],
+        child: ClipRRect(
+          borderRadius: AppRadius.barAll,
+          child: SizedBox(
+            height: height,
+            child: LayoutBuilder(
+              builder: (context, constraints) => Stack(
+                children: [
+                  Container(color: c.surface2),
+                  AnimatedContainer(
+                    duration: AppMotion.of(context, AppMotion.slow),
+                    curve: AppMotion.curve,
+                    width: constraints.maxWidth * v,
+                    color: fillColor ?? c.primary,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -5,6 +5,11 @@ upload/OCR, SciSpaCy-backed biomedical parsing with deterministic glossary simpl
 storage, rule-based numeric trends, and wellness logging. OCR reads English
 text only.
 
+**Team ownership:** Suleman Ahmad owns FastAPI, OCR/NLP, API, and AI/ML
+integration and serves as Scrum Master. Muhammad Taha Naeem owns Flutter
+frontend delivery. Adil Hayat Khan owns QA, documentation, deployment
+coordination, and CI/CD evidence.
+
 ## Endpoints
 
 ### NLP simplification
@@ -213,6 +218,14 @@ For local UI smoke tests that must not contact Neon, set
 `MEDAIX_LOCAL_TEST=1` before running `api.bat`. That mode selects an isolated
 temporary SQLite database and removes it when the server exits.
 
+For a persistent local device screenshot session, start the API in a separate
+PowerShell window with a SQLite file under the ignored `app/build/` directory
+and `ENV=development`. Bind it to `127.0.0.1`, then map the device connection
+with `adb reverse tcp:8000 tcp:8765`. This is local QA only; production rejects
+SQLite and must use pooled Neon PostgreSQL. The `API Deploy` workflow runs API
+tests for matching changes and deploys from `main` or a pushed version tag
+(`v*`, including `v0.2.2`). Local commits do not deploy the API.
+
 ### OCR language data
 
 Report OCR uses only Tesseract's English (`eng`) model. Upload requests that
@@ -266,7 +279,8 @@ The API requires `DATABASE_URL` or `NEON_DATABASE_URL` to point at PostgreSQL.
 Use Neon's **pooled** connection string (hostname includes `-pooler`) so a
 single Render dyno does not exhaust direct connections. There is no SQLite
 runtime fallback. Production also refuses to start if configured with SQLite.
-Only automated tests use an isolated temporary SQLite file.
+Automated tests use a disposable SQLite file; manual local QA may use a
+separate ignored SQLite file. Neither is a production database.
 
 `api/database.py` reads the URL in this order, first match wins:
 
@@ -321,9 +335,10 @@ Render only applies env changes on a new deploy.
 
 **2. Configure the deploy hook**
 
-The `API Deploy` workflow calls the Render deploy hook only on `main` and fails
-if the `RENDER_DEPLOY_HOOK_URL` repository secret is missing. A green deploy
-workflow then waits for the configured health URL to pass.
+The `API Deploy` workflow calls the Render deploy hook on `main` and pushed
+version tags (`v*`, including `v0.2.2`) and fails if the
+`RENDER_DEPLOY_HOOK_URL` repository secret is missing. A green deploy workflow
+then waits for the configured health URL to pass.
 
 Copy the hook from Render → `medaix-api` → **Settings** → **Deploys** →
 *Deploy hook* (also shown as the URL behind the blue status badge), then:
@@ -368,7 +383,8 @@ on the next push to `main`).
 
 The Docker image includes Tesseract `eng`, the pinned SciSpaCy model, and
 the locked Python dependencies. Use the `API Deploy` GitHub Actions workflow to
-run the API checks, trigger Render on `main`, and wait for `/health` to recover.
+run the API checks, trigger Render on `main` or a pushed version tag, and wait
+for `/health` to recover.
 The health check confirms liveness; confirm `DATABASE_URL` in Render to verify
 the hosted Neon connection configuration.
 

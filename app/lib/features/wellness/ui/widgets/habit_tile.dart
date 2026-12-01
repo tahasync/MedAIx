@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/widgets.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../../theme/clay_surface.dart';
 import 'quick_add_chips.dart';
 
 class HabitTile extends StatelessWidget {
@@ -21,6 +22,7 @@ class HabitTile extends StatelessWidget {
     this.fluidLimit = false,
     this.pendingSync = false,
     this.pairedActions = false,
+    this.accent,
   });
 
   final IconData icon;
@@ -34,6 +36,7 @@ class HabitTile extends StatelessWidget {
   final bool fluidLimit;
   final bool pendingSync;
   final bool pairedActions;
+  final ClayAccent? accent;
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +47,14 @@ class HabitTile extends StatelessWidget {
       children: [
         Row(
           children: [
-            IconTile(icon: icon),
+            IconTile(icon: icon, accent: accent),
             const SizedBox(width: AppSpace.sm),
-            Expanded(child: Text(title, style: text.titleSmall)),
+            Expanded(
+              child: Text(
+                title,
+                style: text.titleSmall?.copyWith(color: accent?.ink),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: AppSpace.sm),
@@ -71,11 +79,29 @@ class HabitTile extends StatelessWidget {
             value: progress!,
             height: AppSize.wellnessProgressBar,
             semanticLabel: progressLabel,
+            fillColor: accent?.ink,
           ),
         ],
         if (goalReached) ...[
           const SizedBox(height: AppSpace.sm),
-          const StatusLabel(status: ValueStatus.ok, text: 'Goal reached'),
+          if (accent == null)
+            const StatusLabel(status: ValueStatus.ok, text: 'Goal reached')
+          else
+            ClaySurface(
+              depth: ClayDepth.flat,
+              fill: c.surface,
+              borderRadius: AppRadius.pill,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.xs,
+                ),
+                child: StatusLabel(
+                  status: ValueStatus.ok,
+                  text: 'Goal reached',
+                ),
+              ),
+            ),
         ],
         if (pendingSync) ...[
           const SizedBox(height: AppSpace.xs),

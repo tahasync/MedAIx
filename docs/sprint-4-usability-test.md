@@ -1,5 +1,9 @@
 # Sprint 4 wellness usability session
 
+**Accountability:** Adil Hayat Khan owns facilitation and QA records;
+Muhammad Taha Naeem owns the Flutter experience under test; Suleman Ahmad
+supports backend/API defects.
+
 ## Session setup
 
 - Allow 15–20 minutes; ask the participant to think aloud.

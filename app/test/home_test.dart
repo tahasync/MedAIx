@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tahasync_medaix/core/widgets/widgets.dart';
 import 'package:tahasync_medaix/data/fake/fake_repositories.dart';
 import 'package:tahasync_medaix/data/repositories.dart';
+import 'package:tahasync_medaix/features/home/data/insights_repository.dart';
 import 'package:tahasync_medaix/features/home/providers/home_providers.dart';
 import 'package:tahasync_medaix/features/home/ui/home_screen.dart';
+import 'package:tahasync_medaix/features/reports/data/report_models.dart';
 
 import 'support/test_app.dart';
 
@@ -26,7 +28,18 @@ void main() {
 
   testWidgets('shows the AI insight with its action', (tester) async {
     await usePhone(tester);
-    await tester.pumpWidget(testApp());
+    await tester.pumpWidget(
+      testApp(
+        overrides: [
+          insightsRepositoryProvider.overrideWithValue(
+            FakeInsightsRepository(
+              latency: Duration.zero,
+              includeAttention: false,
+            ),
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(
@@ -55,6 +68,40 @@ void main() {
 
     expect(find.text('Automated insight'), findsNothing);
     expect(find.text('Upload one more report to see trends'), findsOneWidget);
+  });
+
+  testWidgets('highlights an out-of-range marker trend on Home', (
+    tester,
+  ) async {
+    await usePhone(tester);
+    await tester.pumpWidget(
+      testApp(
+        overrides: [
+          insightsRepositoryProvider.overrideWithValue(
+            FakeInsightsRepository(
+              latency: Duration.zero,
+              insight: null,
+              reportsCount: 2,
+              additionalTrends: <MarkerTrend>[_lowHemoglobinTrend()],
+            ),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('HbA1c · High'), findsOneWidget);
+    expect(find.text('Hemoglobin · Low'), findsOneWidget);
+    expect(
+      find.textContaining('Latest 6.4 % · Rising across 4 reports'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Latest 11.2 g/dL · Falling across 2 reports'),
+      findsOneWidget,
+    );
+    expect(find.text('See all trends'), findsOneWidget);
+    expect(find.text('Upload one more report to see trends'), findsNothing);
   });
 
   testWidgets('shows report and trend actions in the bento grid', (
@@ -162,4 +209,37 @@ void main() {
     expect(find.text('Test'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+MarkerTrend _lowHemoglobinTrend() {
+  const String marker = 'Hemoglobin';
+  const String unit = 'g/dL';
+  final TrendSeries series = TrendSeries(
+    marker: marker,
+    unit: unit,
+    points: <TrendPoint>[
+      TrendPoint(
+        date: DateTime.utc(2026, 3, 1),
+        dateSource: 'report',
+        value: 12.1,
+        severity: 'normal',
+      ),
+      TrendPoint(
+        date: DateTime.utc(2026, 6, 1),
+        dateSource: 'report',
+        value: 11.2,
+        severity: 'low',
+      ),
+    ],
+    rangeLabel: 'Normal range 12.0–16.0 g/dL',
+  );
+  return MarkerTrend(
+    marker: marker,
+    unit: unit,
+    focus: false,
+    direction: TrendDirection.falling,
+    latestStatus: ValueStatus.warn,
+    pointCount: 2,
+    series: series,
+  );
 }

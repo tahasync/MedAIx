@@ -43,12 +43,12 @@ abstract final class AppSpace {
 
 /// Corner radii.
 abstract final class AppRadius {
-  static const double card = 24;
-  static const double tile = 22;
+  static const double card = 28;
+  static const double tile = 24;
   static const double button = 24;
   static const double chip = 17;
-  static const double iconTile = 14;
-  static const double nav = 32;
+  static const double iconTile = 18;
+  static const double nav = 36;
   static const double navItem = 26;
   static const double bar = 4;
   static const double skeleton = 12;
@@ -95,7 +95,7 @@ abstract final class AppSize {
   static const double buttonSmall = 44;
 
   /// Chips: 34 by default, 44 where they are the main control.
-  static const double chip = 34;
+  static const double chip = 36;
   static const double chipLarge = 44;
   static const double chipPaddingX = 13;
 
@@ -118,14 +118,14 @@ abstract final class AppSize {
 
   /// Quick-action tile and icon tile.
   static const double tile = 92;
-  static const double iconTile = 40;
+  static const double iconTile = 44;
   static const double iconTileIcon = 20;
   static const double emptyIconTile = 64;
   static const double emptyIcon = 28;
 
   /// Linear progress bar.
-  static const double progressBar = 8;
-  static const double wellnessProgressBar = 6;
+  static const double progressBar = 10;
+  static const double wellnessProgressBar = 10;
 
   /// Wellness habit score ring.
   static const double habitRing = 96;
@@ -209,12 +209,4 @@ abstract final class AppType {
   static const FontWeight navLabelWeight = FontWeight.w500;
 
   static const FontWeight statusWeight = FontWeight.w600;
-}
-
-/// The one shadow in the app, under the floating nav
-/// (`0 6px 20px rgba(0,0,0,.18)`).
-abstract final class AppShadow {
-  static const List<BoxShadow> nav = <BoxShadow>[
-    BoxShadow(color: Color(0x2E000000), offset: Offset(0, 6), blurRadius: 20),
-  ];
 }

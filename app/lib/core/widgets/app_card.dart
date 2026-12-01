@@ -1,28 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 import 'pressable.dart';
 
-/// Which tone a card sits on. Depth comes from tone, never from shadow.
-enum CardTone {
-  /// `surface` — ordinary cards and tiles.
-  surface,
+/// Which tone a card uses for its fill.
+enum CardTone { surface, raised }
 
-  /// `surface2` — the AI insight card and anything that must read as
-  /// "interactive/accent" without a border.
-  raised,
-}
-
-/// Mockup `.card`: radius 24, padding 18, no border, no shadow.
-///
-/// Pass [onTap] for a tappable card (ripple clipped to the corners, 98 %
-/// press scale, button semantics).
+/// Shared clay card with explicit depth and optional semantic accent.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
     this.tone = CardTone.surface,
-    this.padding = const EdgeInsets.all(AppSpace.card),
+    this.depth = ClayDepth.calm,
+    this.accent,
+    this.padding = const EdgeInsets.all(AppSpace.xxl),
     this.onTap,
     this.semanticLabel,
     this.color,
@@ -30,18 +23,23 @@ class AppCard extends StatelessWidget {
 
   final Widget child;
   final CardTone tone;
+  final ClayDepth depth;
+  final ClayAccent? accent;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final String? semanticLabel;
 
-  /// Overrides the tone colour. Only for the QR paper tile.
+  /// Overrides the tone colour. Reserved for QR paper and similar surfaces.
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final Color fill =
-        color ?? (tone == CardTone.raised ? c.surface2 : c.surface);
+        color ??
+        accent?.tint ??
+        (tone == CardTone.raised ? colors.surface2 : colors.surface);
+    final bool calmOrFlat = depth == ClayDepth.calm || depth == ClayDepth.flat;
 
     Widget body = Padding(padding: padding, child: child);
     if (onTap != null) {
@@ -51,20 +49,20 @@ class AppCard extends StatelessWidget {
         child: body,
       );
     }
-
-    Widget card = Material(
-      color: fill,
+    body = Material(
+      color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.cardAll,
-        side: BorderSide(color: c.isDark ? Colors.transparent : c.hairline),
+        side: calmOrFlat && !colors.isDark
+            ? BorderSide(color: colors.hairline)
+            : BorderSide.none,
       ),
       child: body,
     );
 
-    if (onTap != null) {
-      card = Pressable(child: card);
-    }
+    Widget card = ClaySurface(depth: depth, fill: fill, child: body);
+    if (onTap != null) card = Pressable(child: card);
     if (semanticLabel != null || onTap != null) {
       card = Semantics(
         button: onTap != null,
@@ -77,8 +75,7 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// A `.tag` line: small icon + 13/600 label, used above card titles
-/// ("AI insight", "In plain words", "Couldn't read this photo").
+/// A compact icon-and-label marker above card titles.
 class CardTag extends StatelessWidget {
   const CardTag({
     super.key,
@@ -89,9 +86,6 @@ class CardTag extends StatelessWidget {
 
   final IconData icon;
   final String label;
-
-  /// Defaults to the text colour. Pass a status colour for warnings and
-  /// errors; the icon and word carry the meaning, not the colour alone.
   final Color? color;
 
   @override

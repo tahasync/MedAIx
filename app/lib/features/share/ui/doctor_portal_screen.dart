@@ -105,6 +105,7 @@ class DoctorPortalScreen extends ConsumerWidget {
                         SharedRecordKind.report => LucideIcons.fileText,
                         SharedRecordKind.medicines => LucideIcons.pill,
                       },
+                      depth: ClayDepth.flat,
                     ),
                     onTap: () => context.go(switch (r.kind) {
                       SharedRecordKind.report => AppRoutes.reports,

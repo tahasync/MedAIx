@@ -1,5 +1,7 @@
 # MedAIx copy guide
 
+**Accountability:** Muhammad Taha Naeem owns Flutter-facing UX copy; Adil Hayat Khan maintains the guide and checks it during QA.
+
 Use calm, plain language that helps a person understand what happened and what
 they can do next.
 

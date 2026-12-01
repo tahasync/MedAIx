@@ -68,7 +68,7 @@ class QuickAddChips extends StatelessWidget {
         runSpacing: AppSpace.sm,
         children: [
           for (final QuickAddOption option in options)
-            SizedBox(width: fixedWidth, child: _chip(option)),
+            SizedBox(width: fixedWidth, child: _chip(option, expanded: true)),
         ],
       );
     }
@@ -84,7 +84,6 @@ class QuickAddChips extends StatelessWidget {
     semanticsLabel: option.semanticsLabel,
     large: true,
     expand: expanded,
-    minHeight: AppSize.button,
     tapHaptic: true,
     compact: true,
     maxLines: option.label.contains('\n') ? 2 : 1,

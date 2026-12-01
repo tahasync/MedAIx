@@ -272,9 +272,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.ref_name }}
           APK_NAME: ${{ needs.build.outputs.slug }}.apk
-        run: >-
-          gh release create "$RELEASE_TAG"
-          "dist/$APK_NAME"
-          --verify-tag
-          --title "MedAIx $RELEASE_TAG"
-          --notes-file "release-notes/$RELEASE_TAG.md"
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "MedAIx $RELEASE_TAG" \
+              --notes-file "release-notes/$RELEASE_TAG.md"
+            gh release upload "$RELEASE_TAG" "dist/$APK_NAME" --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              "dist/$APK_NAME" \
+              --verify-tag \
+              --title "MedAIx $RELEASE_TAG" \
+              --notes-file "release-notes/$RELEASE_TAG.md"
+          fi

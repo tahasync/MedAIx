@@ -4,6 +4,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 import 'pressable.dart';
 
 class BentoGrid extends StatelessWidget {
@@ -82,6 +83,8 @@ class BentoTile extends StatelessWidget {
     this.onTap,
     this.semanticsLabel,
     this.automated = false,
+    this.accent,
+    this.depth = ClayDepth.calm,
     this.padding = const EdgeInsets.all(AppSpace.card),
   }) : assert(span == 1 || span == 2);
 
@@ -90,34 +93,42 @@ class BentoTile extends StatelessWidget {
   final VoidCallback? onTap;
   final String? semanticsLabel;
   final bool automated;
+  final ClayAccent? accent;
+  final ClayDepth depth;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final Color fill = automated ? c.aiTint : c.surface;
-    final shape = RoundedRectangleBorder(
+    final Color fill = automated ? c.aiTint : accent?.tint ?? c.surface;
+    final ClayDepth surfaceDepth = automated ? ClayDepth.flat : depth;
+    Widget content = ClaySurface(
+      depth: surfaceDepth,
+      fill: fill,
       borderRadius: AppRadius.tileAll,
-      side: automated
-          ? BorderSide(color: c.ai, width: 1.5)
-          : c.isDark
-          ? BorderSide.none
-          : BorderSide(color: c.hairline),
-    );
-    Widget content = Material(
-      color: fill,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 96),
-        child: InkWell(
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
           borderRadius: AppRadius.tileAll,
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
+          side: surfaceDepth == ClayDepth.calm && !c.isDark
+              ? BorderSide(color: c.hairline)
+              : automated
+              ? BorderSide(color: c.ai, width: 1.5)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 96),
+          child: InkWell(
+            borderRadius: AppRadius.tileAll,
+            onTap: onTap,
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );
     if (onTap != null) content = Pressable(child: content);
+    content = RepaintBoundary(child: content);
     if (semanticsLabel != null || onTap != null) {
       content = Semantics(
         container: true,

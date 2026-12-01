@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 import 'pressable.dart';
 
 /// Mockup `.ico`: 40 px rounded (14) tile on `surface2` behind an icon.
@@ -14,6 +15,8 @@ class IconTile extends StatelessWidget {
     this.iconSize = AppSize.iconTileIcon,
     this.radius = AppRadius.iconTile,
     this.color,
+    this.accent,
+    this.depth = ClayDepth.calm,
   });
 
   final IconData icon;
@@ -23,20 +26,27 @@ class IconTile extends StatelessWidget {
 
   /// Icon colour; defaults to text.
   final Color? color;
+  final ClayAccent? accent;
+  final ClayDepth depth;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.surface2,
+      child: SizedBox.square(
+        dimension: size,
+        child: ClaySurface(
+          depth: depth,
+          fill: accent?.tint ?? c.surface2,
           borderRadius: BorderRadius.circular(radius),
+          child: Center(
+            child: Icon(
+              icon,
+              size: iconSize,
+              color: color ?? accent?.ink ?? c.text,
+            ),
+          ),
         ),
-        child: Icon(icon, size: iconSize, color: color ?? c.text),
       ),
     );
   }
@@ -64,32 +74,38 @@ class TileButton extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Pressable(
-        child: Material(
-          color: c.surface,
-          shape: const RoundedRectangleBorder(borderRadius: AppRadius.tileAll),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              playHaptic(context, (haptics) => haptics.select());
-              onTap();
-            },
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppSize.tile),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Icon(icon, size: AppSize.iconTileLarge, color: c.text),
-                    const SizedBox(height: AppSpace.lg),
-                    Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ],
+        child: ClaySurface(
+          depth: ClayDepth.raised,
+          borderRadius: AppRadius.tileAll,
+          child: Material(
+            color: Colors.transparent,
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadius.tileAll,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                playHaptic(context, (haptics) => haptics.select());
+                onTap();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSize.tile),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Icon(icon, size: AppSize.iconTileLarge, color: c.text),
+                      const SizedBox(height: AppSpace.lg),
+                      Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

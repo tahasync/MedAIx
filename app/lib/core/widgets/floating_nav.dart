@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/clay_surface.dart';
 import 'pressable.dart';
 
 /// One destination in the [FloatingNav].
@@ -14,8 +15,8 @@ class NavItem {
 }
 
 /// Mockup `.nav`: 64 high pill on `surface2`, inset 14 from the sides and
-/// the bottom, five equal slots. This is the only shadowed surface in the
-/// app.
+/// the bottom, five equal slots. Elevation comes from the shared clay surface
+/// treatment.
 ///
 /// The active destination is marked by a primary stadium behind its icon
 /// with the label beneath in `text`; inactive items are `muted`. Every
@@ -47,34 +48,39 @@ class FloatingNav extends StatelessWidget {
       child: Semantics(
         container: true,
         label: 'Main navigation',
-        child: Container(
-          height: AppSize.navHeight,
-          padding: const EdgeInsets.symmetric(horizontal: AppSize.navPaddingX),
-          decoration: BoxDecoration(
-            color: c.surface2,
-            borderRadius: AppRadius.navAll,
-            boxShadow: c.isDark ? const [] : AppShadow.nav,
-            border: c.isDark
-                ? Border(top: BorderSide(color: c.hairline))
+        child: ClaySurface(
+          depth: ClayDepth.raised,
+          fill: c.surface2,
+          borderRadius: AppRadius.navAll,
+          child: Container(
+            height: AppSize.navHeight,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSize.navPaddingX,
+            ),
+            decoration: c.isDark
+                ? BoxDecoration(
+                    borderRadius: AppRadius.navAll,
+                    border: Border(top: BorderSide(color: c.hairline)),
+                  )
                 : null,
-          ),
-          // Nav labels are short by design; cap their scale so the bar keeps
-          // its 64 dp height at 200 % system text size.
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.3,
-            child: Row(
-              // Stretch so each slot is the full 64 dp hit target.
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (int i = 0; i < items.length; i++)
-                  Expanded(
-                    child: _NavButton(
-                      item: items[i],
-                      selected: i == selectedIndex,
-                      onTap: () => onSelected(i),
+            // Nav labels are short by design; cap their scale so the bar keeps
+            // its 64 dp height at 200 % system text size.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Row(
+                // Stretch so each slot is the full 64 dp hit target.
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int i = 0; i < items.length; i++)
+                    Expanded(
+                      child: _NavButton(
+                        item: items[i],
+                        selected: i == selectedIndex,
+                        onTap: () => onSelected(i),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -127,25 +133,27 @@ class _NavButton extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AnimatedContainer(
-                      duration: duration,
-                      curve: AppMotion.curve,
-                      width: indicatorWidth,
-                      height: AppSize.navIndicatorHeight,
-                      decoration: BoxDecoration(
-                        color: selected ? c.primary : Colors.transparent,
+                    if (selected)
+                      ClaySurface(
+                        depth: ClayDepth.pressed,
+                        fill: c.primary,
                         borderRadius: AppRadius.pill,
-                      ),
-                      child: TweenAnimationBuilder<Color?>(
-                        duration: duration,
-                        curve: AppMotion.curve,
-                        tween: ColorTween(
-                          end: selected ? c.onPrimary : c.muted,
+                        child: _navIndicator(
+                          duration: duration,
+                          width: indicatorWidth,
+                          selected: true,
+                          item: item,
+                          colors: c,
                         ),
-                        builder: (context, color, _) =>
-                            Icon(item.icon, size: AppSize.icon, color: color),
+                      )
+                    else
+                      _navIndicator(
+                        duration: duration,
+                        width: indicatorWidth,
+                        selected: false,
+                        item: item,
+                        colors: c,
                       ),
-                    ),
                     const SizedBox(height: AppSpace.xs),
                     AnimatedDefaultTextStyle(
                       duration: duration,
@@ -179,4 +187,28 @@ class _NavButton extends StatelessWidget {
       slotWidth - 2 * AppSize.navIndicatorGap,
     );
   }
+
+  Widget _navIndicator({
+    required Duration duration,
+    required double width,
+    required bool selected,
+    required NavItem item,
+    required AppColors colors,
+  }) => AnimatedContainer(
+    duration: duration,
+    curve: AppMotion.curve,
+    width: width,
+    height: AppSize.navIndicatorHeight,
+    decoration: const BoxDecoration(
+      color: Colors.transparent,
+      borderRadius: AppRadius.pill,
+    ),
+    child: TweenAnimationBuilder<Color?>(
+      duration: duration,
+      curve: AppMotion.curve,
+      tween: ColorTween(end: selected ? colors.onPrimary : colors.muted),
+      builder: (context, color, _) =>
+          Icon(item.icon, size: AppSize.icon, color: color),
+    ),
+  );
 }
