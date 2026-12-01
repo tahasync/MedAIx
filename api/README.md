@@ -1,6 +1,6 @@
 # MedAIx API
 
-FastAPI backend for MedAIx. The Sprint 5 integration connects retry-safe report
+FastAPI backend for MedAIx. The Sprint 6 stability pass covers retry-safe report
 upload/OCR, SciSpaCy-backed biomedical parsing with deterministic glossary simplification, account-scoped profile and report
 storage, rule-based numeric trends, and wellness logging. OCR reads English
 text only.

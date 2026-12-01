@@ -3,7 +3,7 @@
 
 > **Status:** Sprints 1–5 complete (see detail below). Report OCR currently supports English text only. The canonical visual spec is the flat mockup [`design/medaix-mockup.html`](../design/medaix-mockup.html), with the rules in [`engineering-guide.md`](engineering-guide.md) §3 and the implemented tokens in [`design-system.md`](design-system.md); later sprint features remain on this plan.
 
-> **UI foundation (2026-10-25).** The Flutter UI layer — design tokens, component kit, five-tab shell and every screen in the mockup — was built ahead of schedule against `design/medaix-mockup.html`. Medicines, sharing and doctor match remain on in-memory fakes; risk trends became API-backed in Sprint 3 and wellness in Sprint 4. Screens are **gated by sprint**: `app/lib/core/features.dart` reads `MEDAIX_SPRINT` (default **5**) and hides every tab, tile, settings row and route that belongs to a later sprint. `--dart-define=MEDAIX_SPRINT=13` shows everything for a demo. `app/test/feature_gate_test.dart` pins the current sprint.
+> **UI foundation (2026-10-25).** The Flutter UI layer — design tokens, component kit, five-tab shell and every screen in the mockup — was built ahead of schedule against `design/medaix-mockup.html`. Medicines, sharing and doctor match remain on in-memory fakes; risk trends became API-backed in Sprint 3 and wellness in Sprint 4. Screens are **gated by sprint**: `app/lib/core/features.dart` reads `MEDAIX_SPRINT` (default **6**) and hides every tab, tile, settings row and route that belongs to a later sprint. `--dart-define=MEDAIX_SPRINT=13` shows everything for a demo. `app/test/feature_gate_test.dart` pins the current sprint.
 
 Built on your existing stack/workflow from `foam-shop-erp`: Flutter + Riverpod + Firebase Authentication, Neon Postgres, GitHub Actions CI/CD, and a spec-first build pattern (write a spec for each endpoint and screen, then implement and review it). No group dependency — every sprint is sequenced so one person can execute it. **Zero-cost stack:** Render's free web service for backend hosting + Neon's free Postgres tier for the database — no Railway, no paid infra anywhere.
 
@@ -11,7 +11,7 @@ Built on your existing stack/workflow from `foam-shop-erp`: Flutter + Riverpod +
 - **Single monorepo:** `tahasync/medaix/` with `/app` (Flutter) and `/api` (FastAPI) as top-level folders. One repo, one Trello board, one commit history.
 - **CI/CD — four GitHub Actions workflows in the same repo:**
   - `.github/workflows/app-build.yml` — signs the production APK on `main` and `v*` tags; tagged builds publish the APK as a GitHub Release asset.
-  - `.github/workflows/app-build-sprint.yml` — analyzes and tests app changes, builds the Sprint 5 debug APK, and uploads it as a short-lived Actions artifact.
+  - `.github/workflows/app-build-sprint.yml` — analyzes and tests app changes, builds the Sprint 6 debug APK, and uploads it as a short-lived Actions artifact.
   - `.github/workflows/api-deploy.yml` — triggers on changes under `/api/**`, runs tests, then `curl`s Render's deploy hook URL to trigger a deploy.
   - `.github/workflows/keep-alive.yml` — **scheduled cron, no path filter**, `schedule: - cron: '*/10 * * * *'`, curls the API's own `/health` route every 10 minutes so Render's free instance never crosses the 15-minute idle threshold that puts it to sleep. Must hit a real app route, not `/robots.txt` — Render answers that path itself even while the service is spun down, so it never reaches your app and never resets the idle timer.
 - Add repo secrets: `RENDER_DEPLOY_HOOK_URL` (Render dashboard → service → Settings → Deploy Hook), `NEON_DATABASE_URL` (use Neon's pooled connection string — the one with `-pooler` in the hostname), `ANDROID_SIGNING_KEY` (reuse Foam Shop's if same keystore, else generate new).
@@ -88,7 +88,7 @@ CTA labels are action-oriented ("Try again", "View report", "Continue offline") 
 #### Wellness redesign W1–W5 (2026-12-01)
 
 - W1–W3: Implemented daily habit tiles and sheets, the week strip and undo, check-ins, sleep duration logging, and device-only fasting settings.
-- W4: Implemented optional Health Connect step-total import, account-scoped API routes, and automated coverage. Health Connect remains disabled by default. On Pixel 4, connection and permission were confirmed; a local SQLite API accepted the import request, and disconnect/delete controls were exercised. A positive step total remains unverified because the device had no recorded steps.
+- W4: Implemented optional Health Connect step-total import, account-scoped API routes, and automated coverage. The build flag defaults off; the signed release build enables it, while device permission is still required. On Pixel 4, connection and permission were confirmed; a local SQLite API accepted the import request, and disconnect/delete controls were exercised. A positive step total remains unverified because the device had no recorded steps.
 - W5: Added sample Wellness states to the debug-only component gallery in light and dark themes; updated the design system and privacy notes; rechecked responsive, reduced-motion, hit-target, and theme guards.
 - Current device-check limit: positive Health Connect step data has not yet been verified on a phone with recorded steps.
 
