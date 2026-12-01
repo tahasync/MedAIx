@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_riverpod: ^2.6.1
+  flutter_riverpod: ^3.5.0
   material_ui: ^1.2.0
   http: ^1.2.2
   # File selection and camera capture for Sprint 1 OCR.
