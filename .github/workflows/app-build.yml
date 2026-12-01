@@ -231,7 +231,7 @@ jobs:
           mv "$APK" "${{ steps.version.outputs.slug }}.apk"
 
       - name: Upload APK
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.version.outputs.slug }}.apk
           path: app/${{ steps.version.outputs.slug }}.apk

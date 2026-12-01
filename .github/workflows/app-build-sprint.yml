@@ -84,7 +84,7 @@ jobs:
           echo "APK built successfully at $APK"
 
       - name: Upload debug APK artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: app-debug-sprint${{ inputs.sprint || 6 }}.apk
           path: app/build/app/outputs/flutter-apk/app-debug.apk
