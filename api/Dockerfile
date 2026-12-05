@@ -18,7 +18,7 @@
 #                                     validate Firebase ID tokens.
 #   PORT                              injected by Render; 8000 for local runs
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # System dependencies, installed in a single cleaned layer to stay lean on
 # Render's free tier:
