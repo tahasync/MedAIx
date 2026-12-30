@@ -262,7 +262,7 @@ jobs:
         run: test -s "release-notes/${RELEASE_TAG}.md"
 
       - name: Download signed APK
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.slug }}.apk
           path: dist
