@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^2.6.1
-  material_ui: ^1.2.0
+  material_ui: ^1.14.0
   # Material's platform-adaptive controls can reference Cupertino icons.
   cupertino_icons: ^1.0.9
   http: ^1.2.2
