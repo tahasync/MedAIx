@@ -26,7 +26,7 @@ the separate local character n-gram model; the experimental anemia and dengue
 classifiers are not used to generate report explanations. Install the pinned
 SciSpaCy stack with `uv sync --dev`.
 
-All routes except `/health` need `Authorization: Bearer <Firebase ID token>`.
+All protected routes need `Authorization: Bearer <Neon Auth JWT>` for email/password sessions or `<Firebase ID token>` for Google sessions. Configure `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` from `neon deploy` alongside `FIREBASE_PROJECT_ID`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ All routes except `/health` need `Authorization: Bearer <Firebase ID token>`.
 | GET | `/profile` | Questionnaire answers + `onboarding_complete` |
 | PUT | `/profile` | Partial update: only the keys sent change (see below) |
 | DELETE | `/profile` | Clears every health answer, consent and stored reports; name/email stay |
-| DELETE | `/account` | Requires recent Firebase authentication (five minutes); deletes this user's API rows before the client removes the Firebase sign-in |
+| DELETE | `/account` | Requires recent Firebase or Neon authentication (five minutes); deletes this user's API rows and Neon identity, while Firebase Google identity removal stays client-side |
 | GET | `/risk-trends` | Lab values parsed from every report, grouped per marker, with rule-based alerts |
 | GET/POST | `/wellness/log` | Read daily totals or add an idempotent, account-scoped wellness entry |
 | GET | `/wellness/week` | Seven account-scoped daily summaries, oldest first; accepts `end` and `timezone_offset_minutes` |

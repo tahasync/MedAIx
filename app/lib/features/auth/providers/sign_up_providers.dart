@@ -1,5 +1,5 @@
 /// Screen 1 of the questionnaire ("Create your account"): the answers live
-/// here, in memory only, until the verified Firebase session exists. They are then
+/// here, in memory only, until the Neon session exists. They are then
 /// handed to onboarding, which writes them to `/profile`, and cleared.
 library;
 
@@ -11,13 +11,7 @@ import '../../profile/providers/profile_form.dart';
 import '../data/auth_gateway.dart';
 import 'auth_providers.dart';
 
-enum SignUpStage {
-  /// Name, email, password, date of birth, sex at birth, consents.
-  form,
-
-  /// "We sent a verification link to …" Firebase email confirmation.
-  verifyEmail,
-}
+enum SignUpStage { form }
 
 @immutable
 class SignUpState {
@@ -155,63 +149,23 @@ class SignUpController extends Notifier<SignUpState> {
 
   // ---- Flow ----
 
-  /// Creates the Firebase account and sends an email verification link.
+  /// Creates a Neon email/password account and starts onboarding.
   Future<void> submit() async {
     if (!state.canSubmit || state.pending) return;
     state = state.copyWith(pending: true, clearError: true, clearInfo: true);
     final AuthResult result = await ref
         .read(authGatewayProvider)
-        .signUp(email: state.email, password: state.password);
+        .signUp(
+          email: state.email,
+          password: state.password,
+          name: state.name.trim(),
+        );
     if (result.message != null) {
       state = state.copyWith(pending: false, error: result.message);
       return;
     }
-    if (result.needsEmailVerification) {
-      state = state.copyWith(pending: false, stage: SignUpStage.verifyEmail);
-      return;
-    }
     _handOff();
   }
-
-  Future<void> verifyEmail() async {
-    if (state.pending) return;
-    state = state.copyWith(pending: true, clearError: true, clearInfo: true);
-    final AuthResult result = await ref
-        .read(authGatewayProvider)
-        .checkEmailVerification();
-    if (result.message != null) {
-      state = state.copyWith(
-        pending: false,
-        error: '${result.message} Your details are still here.',
-      );
-      return;
-    }
-    _handOff();
-  }
-
-  Future<void> resendVerificationEmail() async {
-    if (state.pending) return;
-    state = state.copyWith(pending: true, clearError: true, clearInfo: true);
-    final AuthResult result = await ref
-        .read(authGatewayProvider)
-        .resendEmailVerification(email: state.email);
-    state = state.copyWith(
-      pending: false,
-      error: result.message == null
-          ? null
-          : '${result.message} Your details are still here.',
-      info: result.message == null
-          ? 'We sent a new verification link to ${state.email}.'
-          : null,
-    );
-  }
-
-  /// Back from the verification step to fix the email or password.
-  void backToForm() => state = state.copyWith(
-    stage: SignUpStage.form,
-    clearError: true,
-    clearInfo: true,
-  );
 
   /// The session exists: pass the Screen 1 answers to onboarding (which
   /// saves them to `/profile`) and forget them here.

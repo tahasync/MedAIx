@@ -20,16 +20,16 @@ import '../widgets/slow_operation_hint.dart';
 class BrandAssets {
   const BrandAssets._();
 
-  /// Lockup on a transparent plate, navy mark + navy/steel wordmark.
+  /// Light-background MedAIx lockup on transparency.
   static const String lockup = 'assets/logo.png';
 
-  /// Lockup for dark backgrounds (mauve mark + paper wordmark).
+  /// Light-on-dark MedAIx lockup on transparency.
   static const String lockupDark = 'assets/logo-dark.png';
 
-  /// Cross on transparency, navy + steel spark.
+  /// Full-colour brand symbol on transparency.
   static const String mark = 'assets/mark.png';
 
-  /// Cross on transparency, paper + mauve spark.
+  /// White brand symbol on transparency for dark backgrounds.
   static const String markDark = 'assets/mark-dark.png';
 }
 

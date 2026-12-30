@@ -22,14 +22,10 @@ class CreateAccountForm extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final SignUpState s = ref.watch(signUpProvider);
-    return StateSwitcher(
-      child: s.stage == SignUpStage.verifyEmail
-          ? _VerifyEmailStep(key: const ValueKey('verify-email'), state: s)
-          : _FormStep(
-              key: const ValueKey('form'),
-              state: s,
-              onSignInInstead: onSignInInstead,
-            ),
+    return _FormStep(
+      key: const ValueKey('form'),
+      state: s,
+      onSignInInstead: onSignInInstead,
     );
   }
 }
@@ -207,7 +203,7 @@ class _FormStepState extends ConsumerState<_FormStep> {
   }
 }
 
-/// Firebase's enforced password policy, shown as checks while typing.
+/// Neon Managed Auth's app password policy, shown as checks while typing.
 class _PasswordChecklist extends StatelessWidget {
   const _PasswordChecklist({required this.state});
 
@@ -270,81 +266,6 @@ class _Requirement extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Firebase email verification
-// ---------------------------------------------------------------------------
-
-class _VerifyEmailStep extends ConsumerWidget {
-  const _VerifyEmailStep({super.key, required this.state});
-
-  final SignUpState state;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final SignUpState s = state;
-    final bool busy = s.pending;
-    final c = context.colors;
-    final TextTheme text = Theme.of(context).textTheme;
-    final SignUpController controller = ref.read(signUpProvider.notifier);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppCard(
-          depth: ClayDepth.raised,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const CardTag(icon: LucideIcons.mail, label: 'Check your email'),
-              Text(
-                'We sent a verification link to ${s.email}',
-                style: text.bodyMedium,
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                'Open the email and tap the link to verify your account. '
-                'Then return here and check your email.',
-                style: text.bodySmall?.copyWith(color: c.muted),
-              ),
-              if (s.info != null) ...[
-                const SizedBox(height: AppSpace.lg),
-                Semantics(
-                  liveRegion: true,
-                  child: StatusLabel(status: ValueStatus.ok, text: s.info!),
-                ),
-              ],
-              const SizedBox(height: AppSpace.xl),
-              PrimaryButton(
-                label: 'I verified my email',
-                loading: busy,
-                onPressed: busy ? null : controller.verifyEmail,
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  LinkButton(
-                    label: 'Send another link',
-                    onPressed: busy ? null : controller.resendVerificationEmail,
-                  ),
-                  LinkButton(
-                    label: 'Use a different email',
-                    onPressed: busy ? null : controller.backToForm,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (s.error != null) ...[
-          const SizedBox(height: AppSpace.lg),
-          _InlineError(message: s.error!),
-        ],
-      ],
     );
   }
 }

@@ -1,23 +1,21 @@
 # MedAIx
 
-MedAIx helps patients review photographed lab reports. The current Sprint 6
-release connects report upload and OCR, SciSpaCy-backed biomedical parsing with glossary-controlled plain-language
-simplification, Firebase sign-in, Neon-backed profile storage, numeric risk trends, and
-condition-aware wellness logging in one account-scoped flow. Later roadmap
-features such as medication safety, medicine scanning, doctor matching, and QR
-sharing are not part of this release.
+MedAIx helps patients review photographed lab reports, understand extracted
+values and track daily wellness. The Sprint 6 build includes report upload and
+OCR, glossary-based explanations, account profiles, numeric trends, and wellness
+logging.
 
-The 0.2.2 UI pass improves onboarding and Wellness layouts, keeps content clear
-of the floating navigation, and surfaces marker trends from multiple reports
-on Home and Trends.
+Version 0.2.3 adds Android wellness widgets, expands optional Health Connect
+sync to sleep and workouts, and improves report explanations, charts, settings
+and navigation. Widget actions can be queued while offline and synced later.
+Later roadmap features such as medicine scanning, doctor matching and QR sharing
+remain outside the Sprint 6 release.
 
 > **Next milestone: Sprint 7 (Wk 13–14) — Buffer and Hardening.** Sprints 1–6 are complete; see
 > [`docs/roadmap.md`](docs/roadmap.md) for team ownership, completed work and remaining sprints.
 >
-> **Android version:** `0.2.2+13` — local release tag `v0.2.2`.
-> This release keeps the Sprint 6 gate and enables the optional Health Connect
-> step import in release builds. See
-> [`release-notes/v0.2.2.md`](release-notes/v0.2.2.md) and
+> **Android version:** `0.2.3+14` — release tag `v0.2.3`.
+> See [`release-notes/v0.2.3.md`](release-notes/v0.2.3.md) and
 > [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Live
@@ -39,7 +37,7 @@ public production endpoint does not disclose it.
 | Frontend | Flutter + Riverpod |
 | Backend | FastAPI + SQLAlchemy |
 | NLP simplification | SciSpaCy `en_core_sci_sm` biomedical pipeline + reviewed glossary, preserving report values |
-| Auth | Firebase Authentication (Google + email); API verifies Firebase ID tokens |
+| Auth | Neon Managed Better Auth (email/password) and Firebase Auth (Google); API verifies both JWT issuers |
 | Database | Neon Postgres (pooled); SQLite is limited to tests and isolated local QA |
 | Hosting | Render free web service |
 | CI/CD | GitHub Actions |
@@ -104,9 +102,13 @@ token>`. Set the required `FIREBASE_PROJECT_ID` on the API.
 | `POST /simplify-report` | 2 | Use SciSpaCy and the reviewed glossary to build a deterministic plain-language report summary |
 | `GET /reports` | 2 | The signed-in user's reports, newest first |
 | `GET/PUT/DELETE /profile` | 2 | Onboarding answers and profile CRUD |
-| `DELETE /account` | 6 | Deletes API data after recent Firebase reauthentication; the client then removes the Firebase sign-in |
+| `DELETE /account` | 6 | Deletes API data after recent auth; Neon identities are removed server-side and Firebase Google identities client-side |
 | `GET /risk-trends` | 3 | Numeric lab trends and rule-based alerts |
 | `GET/POST /wellness/log` | 4 | Account-scoped daily wellness totals and entries |
+| `GET /wellness/week` | 4 | Seven daily wellness summaries |
+| `PUT /wellness/imported-steps/{day}` | 6 | Replace an imported daily step total |
+| `PUT /wellness/imported-sleep/{day}` | 6 | Replace an imported daily sleep total |
+| `DELETE /wellness/imported-health` | 6 | Remove imported Health Connect entries |
 
 On Linux, install the OCR binaries and language data with `apt-get`; see
 [`api/README.md`](api/README.md#ocr-language-data) for local and Render setup.
@@ -118,13 +120,13 @@ Requires Flutter.
 ```bash
 cd app
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://localhost:8000 \
-  --dart-define=MEDAIX_SPRINT=6
+flutter run --dart-define=MEDAIX_SPRINT=6
 ```
 
-On Windows, `emulator.bat` starts the `Pixel_9` AVD with host GPU by default
-(override with `MEDAIX_AVD_NAME`), and shares the standard ADB server with
-Flutter. `api.bat` runs the API in a separate shell using the locked `uv`
+On Windows, `emulator.bat` starts the `Medium_Phone_API_37.0` AVD with host GPU
+by default (override with `MEDAIX_AVD_NAME`), and shares the standard ADB server with
+Flutter. Android emulator builds use `http://10.0.2.2:8000` by default;
+web and desktop builds use localhost. `api.bat` runs the API in a separate shell using the locked `uv`
 environment after verifying its active database is PostgreSQL/Neon. Android
 Firebase settings come from the gitignored `google-services.json`; CI writes it from
 `FIREBASE_ANDROID_CONFIG_JSON` before building.
@@ -150,7 +152,7 @@ does not deploy or connect to Neon.
 
 Pushing changes under `api/` or changes to `render.yaml` to any branch or
 opening a matching pull request runs `uv run pytest -q`. A push to `main` or a
-version tag (`v*`, including `v0.2.2`) runs the same gate, calls the Render
+version tag (`v*`, including `v0.2.3`) runs the same gate, calls the Render
 deploy hook, and checks `/health`; a manual run deploys only from `main` or a
 version tag. The workflow fails if the deploy-hook
 secret is missing or the health check does not pass. Render builds the API from

@@ -563,6 +563,103 @@ def test_imported_steps_zero_removes_only_the_imported_entry(
     assert response.json()["steps"] == 400
 
 
+def test_imported_sleep_replaces_the_daily_entry_and_zero_deletes_it(
+    client: TestClient,
+    wellness_user: User,
+) -> None:
+    day = datetime.now(timezone.utc).date().isoformat()
+    first = client.put(
+        f"/wellness/imported-sleep/{day}",
+        json={"minutes": 420, "source": "Watch · Samsung Health"},
+    )
+    replacement = client.put(
+        f"/wellness/imported-sleep/{day}",
+        json={"minutes": 480, "source": "Health Connect"},
+    )
+
+    assert first.status_code == 200
+    assert first.json()["sleep_minutes"] == 420
+    assert replacement.status_code == 200
+    assert replacement.json()["sleep_minutes"] == 480
+    db: Session = SessionLocal()
+    try:
+        rows = (
+            db.query(WellnessLog)
+            .filter(WellnessLog.user_id == wellness_user.id)
+            .all()
+        )
+        assert len(rows) == 1
+        assert rows[0].client_id == f"hc-sleep-{day}"
+        assert rows[0].value == 480
+        assert rows[0].label == "Health Connect"
+    finally:
+        db.close()
+
+    deleted = client.put(
+        f"/wellness/imported-sleep/{day}",
+        json={"minutes": 0, "source": None},
+    )
+
+    assert deleted.status_code == 200
+    assert deleted.json()["sleep_minutes"] is None
+
+
+def test_workout_client_id_is_idempotent(client: TestClient) -> None:
+    entry = _entry(
+        client_id="hc-workout-test-record",
+        type="exercise",
+        value=35,
+        label="Cycling",
+    )
+
+    first = client.post("/wellness/log", json=entry)
+    replay = client.post("/wellness/log", json=entry)
+
+    assert first.status_code == 200
+    assert replay.status_code == 200
+    assert first.json()["exercise_minutes"] == 35
+    assert replay.json()["exercise_minutes"] == 35
+
+
+def test_delete_imported_health_removes_all_health_connect_rows(
+    client: TestClient,
+    wellness_user: User,
+) -> None:
+    day = datetime.now(timezone.utc).date().isoformat()
+    client.put(
+        f"/wellness/imported-steps/{day}",
+        json={"steps": 1200, "timezone_offset_minutes": 0},
+    )
+    client.put(
+        f"/wellness/imported-sleep/{day}",
+        json={"minutes": 420},
+    )
+    client.post(
+        "/wellness/log",
+        json=_entry(
+            client_id="hc-workout-test-cleanup",
+            type="exercise",
+            value=25,
+            label="Run",
+        ),
+    )
+    client.post(
+        "/wellness/log",
+        json=_entry(client_id="manual-water", type="water", value=250),
+    )
+
+    response = client.delete("/wellness/imported-health")
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted": True, "count": 3}
+    db: Session = SessionLocal()
+    try:
+        rows = db.query(WellnessLog).filter_by(user_id=wellness_user.id).all()
+        assert [row.client_id for row in rows] == ["manual-water"]
+    finally:
+        db.close()
+
+
 def test_delete_imported_steps_is_scoped_to_the_signed_in_user(
     client: TestClient,
     wellness_user: User,

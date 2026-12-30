@@ -143,6 +143,8 @@ MarkerTrend markerTrendFromJson(Map<String, dynamic> json) {
   final Map<String, dynamic> range =
       json['range'] as Map<String, dynamic>? ?? const <String, dynamic>{};
   final Map<String, dynamic>? alert = json['alert'] as Map<String, dynamic>?;
+  final Map<String, dynamic>? provenance =
+      json['data_provenance'] as Map<String, dynamic>?;
   final List<Map<String, dynamic>> rawPoints =
       (json['points'] as List<dynamic>? ?? <dynamic>[])
           .whereType<Map<String, dynamic>>()
@@ -189,6 +191,14 @@ MarkerTrend markerTrendFromJson(Map<String, dynamic> json) {
       referenceRangeLabel: range['label'] as String?,
       alertTitle: alert?['title'] as String?,
       alertBody: alert?['body'] as String?,
+      reasoningFactors:
+          (json['reasoning_factors'] as List<dynamic>? ?? const <dynamic>[])
+              .whereType<String>()
+              .toList(),
+      provenance: provenance == null
+          ? null
+          : '${provenance['source'] ?? 'Lab reports'} · OCR ${provenance['ocr_confidence'] ?? 'not available'}%',
+      ocrConfidence: (provenance?['ocr_confidence'] as num?)?.toDouble(),
     ),
   );
 }

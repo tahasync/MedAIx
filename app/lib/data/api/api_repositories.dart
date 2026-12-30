@@ -230,6 +230,7 @@ class ApiReportsRepository implements ReportsRepository {
       parseNote: _parseNotes[r.id],
       statusCode: r.statusCode,
       duplicate: duplicate,
+      matchedTerms: r.matchedTerms,
     );
   }
 

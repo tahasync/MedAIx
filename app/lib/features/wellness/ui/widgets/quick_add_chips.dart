@@ -57,7 +57,7 @@ class QuickAddChips extends StatelessWidget {
         children: [
           for (int index = 0; index < options.length; index++) ...[
             if (index > 0) const SizedBox(width: AppSpace.sm),
-            Expanded(child: _chip(options[index], expanded: true)),
+            Expanded(child: _chip(options[index], expanded: true, dense: true)),
           ],
         ],
       );
@@ -79,13 +79,18 @@ class QuickAddChips extends StatelessWidget {
     );
   }
 
-  Widget _chip(QuickAddOption option, {bool expanded = false}) => AppChip(
+  Widget _chip(
+    QuickAddOption option, {
+    bool expanded = false,
+    bool dense = false,
+  }) => AppChip(
     label: option.label,
     semanticsLabel: option.semanticsLabel,
     large: true,
     expand: expanded,
     tapHaptic: true,
     compact: true,
+    dense: dense,
     maxLines: option.label.contains('\n') ? 2 : 1,
     onTap: option.onTap,
   );

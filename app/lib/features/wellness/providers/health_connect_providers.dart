@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories.dart';
@@ -23,3 +26,9 @@ final healthConnectRepositoryProvider = Provider<HealthConnectRepository>((
     api: ref.watch(importedStepsApiProvider),
   );
 });
+
+final healthConnectSourceLabelProvider = FutureProvider.family<String?, String>(
+  (ref, userId) => kIsWeb || !Platform.isAndroid
+      ? Future<String?>.value(null)
+      : SharedPreferencesHealthConnectStore().sourceLabel(userId),
+);

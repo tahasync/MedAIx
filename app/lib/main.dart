@@ -8,7 +8,9 @@ import 'core/error_handling.dart';
 import 'core/router.dart';
 import 'core/widgets/widgets.dart';
 import 'features/auth/data/auth_gateway.dart';
+import 'features/auth/providers/auth_providers.dart';
 import 'features/settings/providers/settings_providers.dart';
+import 'features/wellness/data/wellness_widget_service.dart';
 import 'features/wellness/ui/health_connect_foreground_sync.dart';
 import 'theme/app_theme.dart';
 
@@ -18,7 +20,21 @@ void main() {
       WidgetsFlutterBinding.ensureInitialized();
       installGlobalErrorHandlers();
       try {
-        await initializeFirebaseAuth();
+        await initializeFirebaseAuth().timeout(const Duration(seconds: 8));
+      } on TimeoutException {
+        // Keep the app shell available while Firebase restores auth offline.
+      } on Object catch (error, stack) {
+        reportUnhandledAppError(error, stack);
+      }
+      try {
+        await WellnessWidgetService.initialize().timeout(
+          const Duration(seconds: 5),
+        );
+        await WellnessWidgetService.setActiveUserId(
+          FirebaseAuthGateway().currentSession?.userId,
+        ).timeout(const Duration(seconds: 5));
+      } on TimeoutException {
+        // Widget refresh can retry after the first app frame is visible.
       } on Object catch (error, stack) {
         reportUnhandledAppError(error, stack);
       }
@@ -32,6 +48,14 @@ class MedAIxApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final String? activeUserId = ref.watch(authControllerProvider)?.userId;
+    unawaited(WellnessWidgetService.setActiveUserId(activeUserId));
+    ref.listen(authControllerProvider, (_, next) {
+      unawaited(WellnessWidgetService.setActiveUserId(next?.userId));
+      if (next == null) {
+        unawaited(WellnessWidgetService.scheduleHealthSync(false));
+      }
+    });
     final ThemeMode themeMode = ref.watch(themeModeProvider);
     ref.watch(hapticsEnabledProvider);
     return MaterialApp.router(

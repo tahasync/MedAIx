@@ -3,4 +3,6 @@
     <!-- Dark launch splash: Ink from the brand palette. -->
     <color name="splash_background">#0E0D15</color>
     <color name="ic_launcher_background">#182346</color>
+    <color name="medaix_widget_surface">#182346</color>
+    <color name="medaix_widget_text">#FFFFFF</color>
 </resources>

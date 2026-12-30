@@ -1,5 +1,5 @@
 /// Sign-in state. Tests override [authGatewayProvider] with a fake so
-/// widgets never call Firebase.
+/// widgets never call an auth service.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,12 +10,12 @@ final authGatewayProvider = Provider<AuthGateway>(
   (ref) => FirebaseAuthGateway(),
 );
 
-/// Resolves the first persisted Firebase session before the router chooses
+/// Resolves the first persisted hybrid auth session before the router chooses
 /// between the signed-in app and sign-in. A bounded wait keeps startup moving
 /// if auth restoration cannot emit (for example, while offline).
 final authBootstrapProvider = FutureProvider<void>((ref) async {
   final AuthGateway gateway = ref.watch(authGatewayProvider);
-  // Firebase initialization restores its persisted session before runApp. The
+  // Auth initialization restores persisted provider state before runApp. The
   // synchronous session read in AuthController is authoritative here; the
   // AppShell keeps the account setup screen visible while profile data loads.
   if (!gateway.isConfigured) return;
@@ -39,7 +39,7 @@ class AuthController extends Notifier<AuthSession?> {
     await ref.read(authGatewayProvider).signOut();
   }
 
-  /// Publishes a token refreshed by a sensitive Firebase reauthentication.
+  /// Publishes a token refreshed by sensitive account reauthentication.
   void refreshSession() {
     state = ref.read(authGatewayProvider).currentSession;
   }

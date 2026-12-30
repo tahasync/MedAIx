@@ -171,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('In plain words'), findsOneWidget);
     // The fake report title appears in the header subtitle with its date.
-    expect(find.text('Blood test · 18 Oct 2026'), findsOneWidget);
+    expect(find.text('18 Oct 2026 · Extracted from report'), findsOneWidget);
   });
 
   testWidgets('with no reports shows only the first-run hero', (tester) async {

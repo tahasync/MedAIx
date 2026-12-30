@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.3 — 2026-12-22
+
+- Add Android hydration and Wellness Hub widgets with quick actions and offline
+  queueing.
+- Expand Health Connect imports to sleep and workouts, with source attribution
+  and background sync when permission is granted.
+- Improve report summaries, value explanations and trend chart labels.
+- Refine Wellness actions, weekly progress, navigation clearance, fasting time
+  selection and reminder settings.
+- Refresh launcher assets and align build workflow defaults with Health Connect.
+
+See [`release-notes/v0.2.3.md`](release-notes/v0.2.3.md) for the user-facing
+release notes.
+
 ## 0.2.2 — 2026-12-02
 
 - Fix onboarding choice wrapping, Wellness chip sizing and navigation overlap,

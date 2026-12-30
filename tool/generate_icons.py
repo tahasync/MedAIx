@@ -36,6 +36,10 @@ ADAPTIVE = {
     "mipmap-xxhdpi": 324,
     "mipmap-xxxhdpi": 432,
 }
+# Android launchers can mask adaptive icons to circles and squircles. Keep the
+# complete four-way mark inside the central safe area instead of letting the
+# artwork touch the adaptive canvas edge.
+ADAPTIVE_MARK_SCALE = 0.78
 LAUNCH_DP = 128
 LAUNCH_ANDROID = {
     "drawable-mdpi": LAUNCH_DP,
@@ -89,12 +93,24 @@ def _on_solid(mark: Image.Image, size: int, colour: tuple[int, int, int, int]) -
 
 def _monochrome(foreground: Image.Image, size: int) -> Image.Image:
     """Android 13 themed layer: opaque black where the mark is, else transparent."""
-    src = _resize(foreground, size)
+    src = _fit_adaptive_mark(foreground, size)
     alpha = src.split()[-1]
     out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     black = Image.new("RGBA", (size, size), BLACK)
     out.paste(black, mask=alpha)
     return out
+
+
+def _fit_adaptive_mark(mark: Image.Image, size: int) -> Image.Image:
+    """Center the launcher symbol inside the adaptive icon safe zone."""
+    artwork_size = max(1, round(size * ADAPTIVE_MARK_SCALE))
+    artwork = _resize(mark, artwork_size)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.alpha_composite(
+        artwork,
+        ((size - artwork_size) // 2, (size - artwork_size) // 2),
+    )
+    return canvas
 
 
 def main() -> None:
@@ -115,7 +131,7 @@ def main() -> None:
 
     for folder, px in ADAPTIVE.items():
         _save(Image.new("RGBA", (px, px), NAVY), android / folder / "ic_launcher_background.png")
-        _save(_resize(foreground, px), android / folder / "ic_launcher_foreground.png")
+        _save(_fit_adaptive_mark(foreground, px), android / folder / "ic_launcher_foreground.png")
         _save(_monochrome(foreground, px), android / folder / "ic_launcher_monochrome.png")
 
     for folder, px in LAUNCH_ANDROID.items():

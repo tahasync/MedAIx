@@ -35,10 +35,47 @@ List<Widget> wellnessContent(
   required ValueChanged<bool>? onFastingChanged,
   required Set<String> fastingDates,
   required Map<FastingBucket, int> fastingWaterBuckets,
+  String? healthSourceLabel,
 }) {
   final accents = context.accents;
+  final bool waterRemaining =
+      _isZeroDay(day) ||
+      (day.waterGoalMl != null &&
+          day.waterGoalMl! > 0 &&
+          day.waterMl < day.waterGoalMl!);
+  final String nextAction = _isZeroDay(day)
+      ? 'Start with a glass of water.'
+      : waterRemaining
+      ? 'Log a glass of water'
+      : day.exerciseLabel == null
+      ? 'Take a 10 minute walk'
+      : day.sleepMinutes == null
+      ? 'Log last night’s sleep'
+      : 'Review today’s habits';
+  final VoidCallback? nextActionTap = fastingDay
+      ? null
+      : waterRemaining
+      ? () => onAddWater(250)
+      : day.exerciseLabel == null
+      ? () => onLogActivity('Walk', 10)
+      : day.sleepMinutes == null
+      ? onOpenSleep
+      : null;
   return [
-    WellnessHero(day: day, isZero: _isZeroDay(day), fastingDay: fastingDay),
+    WellnessHero(
+      day: day,
+      isZero: _isZeroDay(day),
+      fastingDay: fastingDay,
+      nextAction: nextActionTap == null ? null : nextAction,
+      onNextAction: nextActionTap,
+      actionLabel: waterRemaining
+          ? '+250 ml water'
+          : day.exerciseLabel == null
+          ? 'Log 10m walk'
+          : day.sleepMinutes == null
+          ? 'Log sleep'
+          : null,
+    ),
     const SizedBox(height: AppSpace.md),
     WellnessWeekStrip(
       days: weekDays,
@@ -110,6 +147,8 @@ List<Widget> wellnessContent(
                     onTap: onOpenWater,
                   ),
                 ],
+                // Equal width keeps the quick actions on one row on phones.
+                equalActions: true,
               ),
               if (fastingDay && fastingWaterBuckets.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.sm),
@@ -145,6 +184,7 @@ List<Widget> wellnessContent(
             goalReached:
                 !fastingDay && day.stepGoal > 0 && day.stepProgress >= 1,
             pendingSync: day.pendingSyncCount > 0,
+            sourceLabel: day.steps > 0 ? healthSourceLabel ?? 'Phone' : null,
             actions: [
               QuickAddOption(
                 label: '+1,000',
@@ -162,6 +202,7 @@ List<Widget> wellnessContent(
                 onTap: onOpenSteps,
               ),
             ],
+            equalActions: true,
           ),
         ),
         BentoTile(
@@ -179,6 +220,9 @@ List<Widget> wellnessContent(
             detail: day.exerciseLabel == null ? '' : 'Activity logged today',
             goalReached: !fastingDay && day.exerciseLabel != null,
             pendingSync: day.pendingSyncCount > 0,
+            sourceLabel: day.exerciseLabel == null
+                ? null
+                : healthSourceLabel ?? 'Phone',
             actions: [
               QuickAddOption(
                 label: 'Walk\n10 min',
@@ -208,6 +252,9 @@ List<Widget> wellnessContent(
           child: HabitTile(
             icon: LucideIcons.moon,
             title: 'Sleep',
+            sourceLabel: day.sleepMinutes == null
+                ? null
+                : healthSourceLabel ?? 'Phone',
             value: day.sleepMinutes == null
                 ? 'No sleep logged'
                 : formatSleep(day.sleepMinutes!),

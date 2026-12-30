@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       health_connect:
-        description: Include the opt-in Health Connect step import in this build
+        description: Include optional Health Connect sync in this build
         type: boolean
-        default: false
+        default: true
         required: false
 
 concurrency:
@@ -190,7 +190,7 @@ jobs:
           PY
           flutter build apk --release \
             --dart-define=MEDAIX_SPRINT=6 \
-            --dart-define=MEDAIX_HEALTH_CONNECT=${{ inputs.health_connect || startsWith(github.ref, 'refs/tags/') }} \
+            --dart-define=MEDAIX_HEALTH_CONNECT=${{ github.event_name != 'workflow_dispatch' || inputs.health_connect }} \
             --dart-define-from-file="$DEFINE_FILE"
 
       - name: Verify APK identity and signing state

@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.hazmat.primitives.asymmetric import ed25519
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from jwt import PyJWKClientConnectionError, PyJWKClientError
@@ -53,7 +54,7 @@ def _token(private_key, claims=None, *, algorithm="RS256", kid="local-test-key")
 
 
 def _install_local_jwks(monkeypatch, public_key):
-    monkeypatch.setattr(auth, "_jwks", lambda: _LocalJwks(public_key))
+    monkeypatch.setattr(auth, "_jwks", lambda _url: _LocalJwks(public_key))
 
 
 def _assert_unauthorized(call):
@@ -69,6 +70,63 @@ def test_valid_firebase_token_is_accepted(monkeypatch, signing_keys):
     claims = auth.verify_access_token(_token(private))
 
     assert claims["sub"] == "firebase-user-1"
+
+
+def test_valid_neon_managed_auth_token_is_accepted(monkeypatch):
+    private = ed25519.Ed25519PrivateKey.generate()
+    monkeypatch.setattr(auth, "_NEON_AUTH_BASE_URL", "https://test.auth/neondb/auth")
+    monkeypatch.setattr(auth, "_NEON_AUTH_ISSUER", "https://test.auth")
+    monkeypatch.setattr(auth, "_NEON_AUTH_JWKS_URL", "https://test.auth/neondb/auth/jwks")
+    monkeypatch.setattr(auth, "_jwks", lambda _url: _LocalJwks(private.public_key()))
+    now = int(time.time())
+    token = jwt.encode(
+        {"sub": "neon-user-1", "iss": "https://test.auth",
+         "aud": "https://test.auth", "iat": now, "exp": now + 300, "email": "person@example.com",
+         "email_verified": True},
+        private, algorithm="EdDSA", headers={"kid": "local-test-key"},
+    )
+
+    claims = auth.verify_access_token(token)
+
+    assert claims["sub"] == "neon-user-1"
+    assert claims["email_verified"] is True
+
+
+def test_neon_identity_detection_uses_neon_issuer(monkeypatch):
+    monkeypatch.setattr(auth, "_NEON_AUTH_ISSUER", "https://test.auth")
+    assert auth.is_neon_claims({"iss": "https://test.auth"}) is True
+    assert auth.is_neon_claims({"iss": "https://securetoken.google.com/tahasyncmedaix"}) is False
+
+
+@pytest.mark.parametrize(
+    "algorithm,private_key",
+    [
+        ("RS256", rsa.generate_private_key(public_exponent=65537, key_size=2048)),
+        ("ES256", ec.generate_private_key(ec.SECP256R1())),
+    ],
+)
+def test_neon_advertised_rsa_and_ecdsa_algorithms_are_accepted(
+    monkeypatch, algorithm, private_key
+):
+    monkeypatch.setattr(auth, "_NEON_AUTH_BASE_URL", "https://test.auth/neondb/auth")
+    monkeypatch.setattr(auth, "_NEON_AUTH_ISSUER", "https://test.auth")
+    monkeypatch.setattr(auth, "_NEON_AUTH_JWKS_URL", "https://test.auth/neondb/auth/jwks")
+    monkeypatch.setattr(auth, "_jwks", lambda _url: _LocalJwks(private_key.public_key()))
+    now = int(time.time())
+    token = jwt.encode(
+        {"sub": "neon-user-1", "iss": "https://test.auth", "aud": "https://test.auth",
+         "iat": now, "exp": now + 300},
+        private_key, algorithm=algorithm, headers={"kid": "local-test-key"},
+    )
+
+    assert auth.verify_access_token(token)["sub"] == "neon-user-1"
+
+
+def test_neon_token_without_auth_time_uses_iat_for_recent_auth(monkeypatch):
+    now = time.time()
+    monkeypatch.setattr(auth, "verify_access_token", lambda _token: {"sub": "n1", "iat": now - 299})
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="verified-by-test-double")
+    assert auth.require_recent_authentication(credentials)["sub"] == "n1"
 
 
 @pytest.mark.parametrize(
@@ -129,7 +187,9 @@ def test_google_key_fetch_outage_returns_service_unavailable(monkeypatch):
         def get_signing_key_from_jwt(self, _token):
             raise PyJWKClientConnectionError("offline")
 
-    monkeypatch.setattr(auth, "_jwks", lambda: OfflineJwks())
+    monkeypatch.setattr(auth, "_NEON_AUTH_BASE_URL", "")
+    monkeypatch.setattr(auth, "_NEON_AUTH_JWKS_URL", "")
+    monkeypatch.setattr(auth, "_jwks", lambda _url: OfflineJwks())
     with pytest.raises(HTTPException) as error:
         auth.verify_access_token("unverified-token")
     assert error.value.status_code == 503

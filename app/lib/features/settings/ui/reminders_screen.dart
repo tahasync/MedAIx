@@ -57,13 +57,71 @@ class RemindersScreen extends ConsumerWidget {
                     ),
                     ListRow(
                       title: 'Drink water',
-                      subtitle: 'Every 2 hours, 9 am to 9 pm',
+                      subtitle:
+                          'Every ${value.waterIntervalHours} hours, 9 am to 9 pm',
                       titleBold: true,
                       trailing: AppSwitch(
                         value: value.water,
                         label: 'Drink water',
                         onChanged: (on) =>
                             controller.save(value.copyWith(water: on)),
+                      ),
+                    ),
+                    ListRow(
+                      title: 'Hydration interval',
+                      subtitle: 'During waking hours',
+                      trailing: Semantics(
+                        label: 'Hydration reminder interval',
+                        child: SizedBox(
+                          width: 110,
+                          child: DropdownButton<int>(
+                            value: value.waterIntervalHours,
+                            isExpanded: true,
+                            items: const [1, 2, 3, 4]
+                                .map(
+                                  (hours) => DropdownMenuItem<int>(
+                                    value: hours,
+                                    child: Text(
+                                      'Every $hours ${hours == 1 ? 'hour' : 'hours'}',
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: value.water
+                                ? (hours) {
+                                    if (hours != null)
+                                      controller.save(
+                                        value.copyWith(
+                                          waterIntervalHours: hours,
+                                        ),
+                                      );
+                                  }
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                    ListRow(
+                      title: 'Movement break',
+                      subtitle:
+                          'A short walk or stretch at ${value.movementHour}:00',
+                      titleBold: true,
+                      trailing: AppSwitch(
+                        value: value.movement,
+                        label: 'Movement break',
+                        onChanged: (on) =>
+                            controller.save(value.copyWith(movement: on)),
+                      ),
+                    ),
+                    ListRow(
+                      title: 'Sleep wind-down',
+                      subtitle: 'Daily at ${value.sleepHour}:00',
+                      titleBold: true,
+                      trailing: AppSwitch(
+                        value: value.sleep,
+                        label: 'Sleep wind-down',
+                        onChanged: (on) =>
+                            controller.save(value.copyWith(sleep: on)),
                       ),
                     ),
                     ListRow(

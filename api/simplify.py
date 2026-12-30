@@ -190,6 +190,40 @@ _KEEP_PHRASES: frozenset[str] = frozenset(
     }
 )
 
+
+def matched_term_details(text: str) -> list[dict[str, str]]:
+    """List glossary terms found in source text with original spelling.
+
+    This is metadata only; the source text and its numeric content are never
+    rewritten here. Longer glossary phrases win over their shorter subterms.
+    """
+    details: list[dict[str, str]] = []
+    occupied: list[tuple[int, int]] = []
+    for term in sorted(_MEDICAL_TERMS, key=len, reverse=True):
+        pattern = re.compile(rf"(?<![\w]){re.escape(term)}(?![\w])", re.IGNORECASE)
+        for match in pattern.finditer(text):
+            if any(match.start() < end and match.end() > start for start, end in occupied):
+                continue
+            phrase = text[max(0, match.start() - 20):min(len(text), match.end() + 20)].lower()
+            if any(kept in phrase for kept in _KEEP_PHRASES):
+                continue
+            occupied.append((match.start(), match.end()))
+            if any(item["original_term"].casefold() == match.group(0).casefold() for item in details):
+                continue
+            term_lower = term.lower()
+            category = (
+                "unit" if "/" in term_lower or term_lower in {"mg/dl", "mmol/l", "g/dl", "ng/ml"}
+                else "result wording" if term_lower in {"high", "low", "elevated", "decreased", "negative", "positive"}
+                else "sample or body" if term_lower in {"serum", "specimen", "venous", "capillary"}
+                else "lab term"
+            )
+            details.append({
+                "original_term": match.group(0),
+                "plain_language": _MEDICAL_TERMS[term],
+                "category": category,
+            })
+    return details
+
 # Every word that appears in a dictionary key ("red", "cell", "count", "tlc"
 # ...), plus the words of the most common report labels the dictionary does not
 # reword. The OCR stage uses this as a safe list: a known lab word is kept even
@@ -512,13 +546,22 @@ def _numeric_report_summary(text: str) -> str | None:
             low = value.raw_low if value.raw_low is not None else "—"
             high = value.raw_high if value.raw_high is not None else "—"
             item += f" (reported range: {low}–{high})"
+            numeric_low = float(value.raw_low) if value.raw_low is not None else None
+            numeric_high = float(value.raw_high) if value.raw_high is not None else None
+            if numeric_low is not None and value.value < numeric_low:
+                item += " — below the printed range"
+            elif numeric_high is not None and value.value > numeric_high:
+                item += " — above the printed range"
+            else:
+                item += " — within the printed range"
         items.append(item)
         if len(items) == 20:
             break
     if not items:
         return None
     return (
-        "We identified these readable lab values in the scan:\n"
+        "We identified these readable lab values and compared them with the "
+        "ranges printed on the report:\n"
         + "\n".join(f"- {item}" for item in items)
         + "\n\nOnly ranges printed on the report are shown here. Check each "
         "entry against the original; this summary is not a diagnosis."

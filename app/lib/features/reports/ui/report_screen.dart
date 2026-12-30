@@ -20,6 +20,7 @@ import '../data/reports_repository.dart';
 import '../data/severity.dart';
 import '../providers/reports_providers.dart';
 import '../providers/trends_providers.dart';
+import 'explainability_card.dart';
 
 /// Below this OCR confidence the screen warns that numbers may be wrong.
 const double kLowConfidence = 60;
@@ -49,7 +50,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           title: value?.title ?? 'Report',
           subtitle: value == null
               ? null
-              : '${value.title} · ${value.dateLabel}',
+              : '${value.dateLabel} · ${value.dateSource == 'report' ? 'Extracted from report' : 'Date from upload'}',
           showBack: true,
         ),
         children: [
@@ -191,11 +192,16 @@ class _ReportBody extends StatelessWidget {
         : (report.simplifiedText.trim().isNotEmpty
               ? report.simplifiedText
               : report.summary);
-    final String plain = plainRaw
+    final String sourcePlain = plainRaw
         .split(RegExp(r'\r?\n'))
         .where((line) => !line.trimLeft().startsWith('-'))
         .join('\n')
         .trim();
+    final String plain = sourcePlain.isNotEmpty
+        ? sourcePlain
+        : report.values.isEmpty
+        ? sourcePlain
+        : _reportFindings(report);
     final int valuesRead = report.valuesRead ?? report.values.length;
     final String dateSource = report.dateSource == 'report'
         ? 'From the report'
@@ -244,28 +250,28 @@ class _ReportBody extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.cardGap),
         ],
-        BentoGrid(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            BentoTile(
-              key: const ValueKey<String>('report-values-read'),
-              span: 1,
+            Expanded(
               child: _ReportSummaryTile(
+                key: const ValueKey<String>('report-values-read'),
                 label: 'Values read',
                 value: '$valuesRead',
               ),
             ),
-            BentoTile(
-              key: const ValueKey<String>('report-needs-attention'),
-              span: 1,
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
               child: _ReportSummaryTile(
+                key: const ValueKey<String>('report-needs-attention'),
                 label: 'Need attention',
                 value: '${report.attentionCount}',
               ),
             ),
-            BentoTile(
-              key: const ValueKey<String>('report-date-source'),
-              span: 1,
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
               child: _ReportSummaryTile(
+                key: const ValueKey<String>('report-date-source'),
                 label: 'Date source',
                 value: dateSource,
               ),
@@ -290,21 +296,31 @@ class _ReportBody extends StatelessWidget {
         ),
         if (hasOriginal) ...[
           const SizedBox(height: AppSpace.cardGap),
-          Wrap(
-            spacing: AppSpace.chipGap,
-            runSpacing: AppSpace.chipGap,
-            children: [
-              AppChip(
-                label: 'Plain words',
-                selected: !showOriginal,
-                onTap: () => onToggle(false),
-              ),
-              AppChip(
-                label: 'Original text',
-                selected: showOriginal,
-                onTap: () => onToggle(true),
-              ),
-            ],
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: c.surface2,
+              borderRadius: AppRadius.pill,
+              border: Border.all(color: c.hairline),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ReportSegment(
+                    label: 'Plain words',
+                    selected: !showOriginal,
+                    onTap: () => onToggle(false),
+                  ),
+                ),
+                Expanded(
+                  child: _ReportSegment(
+                    label: 'Original text',
+                    selected: showOriginal,
+                    onTap: () => onToggle(true),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
         StateSwitcher(
@@ -320,7 +336,11 @@ class _ReportBody extends StatelessWidget {
                   children: [
                     for (final ReportValue v in report.values) ...[
                       const SizedBox(height: AppSpace.cardGap),
-                      _ValueCard(value: v),
+                      _ValueCard(
+                        value: v,
+                        confidence: report.confidence,
+                        matchedTerms: report.matchedTerms,
+                      ),
                     ],
                   ],
                 ),
@@ -334,6 +354,16 @@ class _ReportBody extends StatelessWidget {
                 : '${AppRoutes.trends}?marker=${Uri.encodeQueryComponent(_trendMarker)}',
           ),
         ),
+        const SizedBox(height: AppSpace.cardGap),
+        AppCard(
+          child: ExplainabilityCard(
+            reason:
+                '${report.attentionCount} of $valuesRead extracted values were flagged using their reference ranges. The displayed measurements remain exactly as read from the report.',
+            provenance: '${report.title} · $dateSource · ${report.dateLabel}',
+            confidence: report.confidence,
+            matchedTerms: report.matchedTerms,
+          ),
+        ),
         const SizedBox(height: AppSpace.xl),
         const AppDisclaimer(),
       ],
@@ -342,33 +372,104 @@ class _ReportBody extends StatelessWidget {
 }
 
 class _ReportSummaryTile extends StatelessWidget {
-  const _ReportSummaryTile({required this.label, required this.value});
+  const _ReportSummaryTile({
+    super.key,
+    required this.label,
+    required this.value,
+  });
 
   final String label;
   final String value;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Text(value, style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: AppSpace.xs),
-      Text(
-        label,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: context.colors.muted),
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 82),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpace.sm,
+      vertical: AppSpace.md,
+    ),
+    decoration: BoxDecoration(
+      color: context.colors.surface2,
+      borderRadius: AppRadius.cardAll,
+      border: Border.all(color: context.colors.hairline),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.colors.muted),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ReportSegment extends StatelessWidget {
+  const _ReportSegment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: label,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.pill,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+        decoration: BoxDecoration(
+          color: selected ? context.colors.primary : context.colors.surface2,
+          borderRadius: AppRadius.pill,
+          border: Border.all(
+            color: selected ? context.colors.primary : context.colors.hairline,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: selected ? context.colors.onPrimary : context.colors.text,
+          ),
+        ),
       ),
-    ],
+    ),
   );
 }
 
 /// Mockup value card: bold name + status, h2 value, muted explanation.
 class _ValueCard extends StatelessWidget {
-  const _ValueCard({required this.value});
+  const _ValueCard({
+    required this.value,
+    this.confidence,
+    this.matchedTerms = const [],
+  });
 
   final ReportValue value;
+  final double? confidence;
+  final List<Map<String, String>> matchedTerms;
 
   @override
   Widget build(BuildContext context) {
@@ -403,16 +504,18 @@ class _ValueCard extends StatelessWidget {
           Text(value.value, style: text.titleLarge),
           if (value.unitCorrected) ...[
             const SizedBox(height: AppSpace.xs),
-            Text(
-              'Unit corrected from the scan',
-              style: text.bodySmall?.copyWith(color: c.muted),
+            CardTag(
+              icon: LucideIcons.info,
+              label: 'Unit normalized from scan',
+              color: c.muted,
             ),
           ],
           if (value.rangeLabel != null) ...[
             const SizedBox(height: AppSpace.xs),
-            Text(
-              value.rangeLabel!,
-              style: text.bodySmall?.copyWith(color: c.muted),
+            RangeGaugeBar(
+              status: value.statusText,
+              label: value.rangeLabel!,
+              value: value.value,
             ),
           ],
           const SizedBox(height: AppSpace.xs),
@@ -420,6 +523,17 @@ class _ValueCard extends StatelessWidget {
             value.explanation,
             style: text.bodySmall?.copyWith(color: c.muted),
           ),
+          if (severityStatus(value.statusText) != ValueStatus.ok) ...[
+            const SizedBox(height: AppSpace.xs),
+            ExplainabilityCard(
+              reason: _rangeComparison(value),
+              confidence: confidence,
+              triggeringValue: value.rangeLabel == null
+                  ? value.value
+                  : '${value.value} · ${value.rangeLabel}',
+              matchedTerms: matchedTerms,
+            ),
+          ],
         ],
       ),
     );
@@ -445,4 +559,42 @@ class _OriginalCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _reportFindings(LabReport report) {
+  final List<ReportValue> attention = report.values
+      .where((value) => severityStatus(value.statusText) != ValueStatus.ok)
+      .toList();
+  final int inRange = report.values.length - attention.length;
+  final String start = 'We read ${report.values.length} measurements. ';
+  if (attention.isEmpty) {
+    return '${start}All were within the printed reference ranges. Compare the values with the original report.';
+  }
+  final String flagged = attention
+      .take(3)
+      .map(
+        (value) =>
+            '${value.name} (${value.value}, ${value.statusText.toLowerCase()})',
+      )
+      .join('; ');
+  final String inRangeText = inRange == 0
+      ? ''
+      : ' $inRange ${inRange == 1 ? 'measurement was' : 'measurements were'} within the printed ranges.';
+  return '$start${attention.length} ${attention.length == 1 ? 'was' : 'were'} outside the printed reference range: $flagged.$inRangeText Check these values against the original report; this is not a diagnosis.';
+}
+
+String _rangeComparison(ReportValue value) {
+  final String lower = value.statusText.toLowerCase();
+  final RegExpMatch? range = RegExp(
+    r'(-?\d+(?:\.\d+)?)\s*[–-]\s*(-?\d+(?:\.\d+)?)',
+  ).firstMatch(value.rangeLabel ?? '');
+  if (range == null) return value.explanation;
+  final String low = range.group(1)!;
+  final String high = range.group(2)!;
+  final String bound = lower.contains('high')
+      ? 'upper bound $high'
+      : lower.contains('low')
+      ? 'lower bound $low'
+      : 'range $low–$high';
+  return 'Compared ${value.value} with the printed $bound. The status follows the report’s reference range; it is not a diagnosis.';
 }

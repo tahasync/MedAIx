@@ -42,6 +42,9 @@ class User(Base):
     # old API instances can still read their rows while Firebase rolls out.
     supabase_uid = Column(String, unique=True, index=True, nullable=False)
     firebase_uid = Column(String, unique=True, index=True, nullable=True)
+    # Managed Better Auth identity; kept alongside Firebase so Google and
+    # email/password can resolve to one MedAIx profile.
+    neon_uid = Column(String, unique=True, index=True, nullable=True)
     # Provider-neutral identity key. Nullable during migration for compatibility
     # with a database still shared by old and new API versions.
     auth_uid = Column(String, unique=True, index=True, nullable=True)

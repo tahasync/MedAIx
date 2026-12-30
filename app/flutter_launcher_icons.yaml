@@ -1,0 +1,7 @@
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/medaix-launcher-icon-1024.png
+  adaptive_icon_background: "#182346"
+  adaptive_icon_foreground: ../brand/medaix-launcher-foreground-1024.png
+  min_sdk_android: 23

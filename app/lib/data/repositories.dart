@@ -8,6 +8,8 @@
 /// fakes too, for demos without a server.
 library;
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/widgets/app_banner.dart';
@@ -29,12 +31,15 @@ import 'api/api_repositories.dart';
 import 'fake/fake_repositories.dart';
 import 'prefs/prefs_settings_repository.dart';
 
-/// Base URL of the MedAIx API. Override at build time:
+/// Base URL of the MedAIx API. Android emulators reach the host machine through
+/// 10.0.2.2; desktop and web builds use localhost. Override at build time:
 /// `flutter run --dart-define=API_BASE_URL=https://medaix-api.onrender.com`
-const String kApiBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://localhost:8000',
-);
+const String _apiBaseUrlOverride = String.fromEnvironment('API_BASE_URL');
+final String kApiBaseUrl = _apiBaseUrlOverride.isNotEmpty
+    ? _apiBaseUrlOverride
+    : !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+    ? 'http://10.0.2.2:8000'
+    : 'http://localhost:8000';
 
 /// Demo mode: every repository is a fake, no server needed.
 const bool kUseFakeData = bool.fromEnvironment('MEDAIX_FAKE_DATA');

@@ -106,10 +106,14 @@ class TrendChart extends StatelessWidget {
                 final DateTime date = atStart
                     ? points.first.date
                     : points.last.date;
-                return Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                return SideTitleWidget(
+                  meta: meta,
+                  space: 6,
+                  fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
                   child: Text(
                     _axisDate(date),
+                    maxLines: 1,
+                    softWrap: false,
                     style: Theme.of(
                       context,
                     ).textTheme.labelSmall?.copyWith(color: c.muted),
@@ -129,9 +133,12 @@ class TrendChart extends StatelessWidget {
                 'sample' => 'Sample date',
                 _ => 'Upload date',
               };
+              final String delta = index == 0
+                  ? 'First reading'
+                  : '${point.value - points[index - 1].value >= 0 ? '+' : ''}${formatTrendValue(point.value - points[index - 1].value)} ${series.unit} vs previous';
               return LineTooltipItem(
                 '$source\n${_fullDate(point.date)}\n'
-                        '${formatTrendValue(point.value)} ${series.unit}'
+                        '${formatTrendValue(point.value)} ${series.unit}\n$delta'
                     .trim(),
                 TextStyle(color: c.text, fontWeight: FontWeight.w600),
               );

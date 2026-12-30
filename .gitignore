@@ -71,6 +71,7 @@ server.log
 *.log
 app/*.log
 app/shot_*.png
+.tmp-emulator-*.png
 package.txt
 artifacts/
 
@@ -88,9 +89,9 @@ node_modules/
 .agents/
 .neon/package.json
 .neon/package-lock.json
-# neon.ts is written by `neon link`/`neon deploy` and currently only wraps an
-# empty defineConfig({}), so there is nothing in it worth versioning.
+# Keep the deploy policy versioned so Neon Auth stays enabled on redeploy.
 neon.ts
+!/neon.ts
 
 # ---- Local Firebase CLI and emulator output ----
 app/.firebase/

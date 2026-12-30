@@ -21,10 +21,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// The sprint this build is for. Bump it when a sprint's backend lands.
 const int kBuildSprint = int.fromEnvironment('MEDAIX_SPRINT', defaultValue: 6);
 
-/// Health Connect remains opt-in until the owner enables the build flag.
+/// Health Connect is enabled in app builds so people can connect their data.
 const bool _healthConnectBuildEnabled = bool.fromEnvironment(
   'MEDAIX_HEALTH_CONNECT',
-  defaultValue: false,
+  defaultValue: true,
 );
 
 /// A sprint number past the last one in the roadmap: everything enabled.

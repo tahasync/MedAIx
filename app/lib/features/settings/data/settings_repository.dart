@@ -9,17 +9,41 @@ class ReminderSettings {
     this.medicines = true,
     this.water = true,
     this.followUp = false,
+    this.movement = false,
+    this.sleep = false,
+    this.waterIntervalHours = 2,
+    this.movementHour = 16,
+    this.sleepHour = 21,
   });
 
   final bool medicines;
   final bool water;
   final bool followUp;
+  final bool movement;
+  final bool sleep;
+  final int waterIntervalHours;
+  final int movementHour;
+  final int sleepHour;
 
-  ReminderSettings copyWith({bool? medicines, bool? water, bool? followUp}) {
+  ReminderSettings copyWith({
+    bool? medicines,
+    bool? water,
+    bool? followUp,
+    bool? movement,
+    bool? sleep,
+    int? waterIntervalHours,
+    int? movementHour,
+    int? sleepHour,
+  }) {
     return ReminderSettings(
       medicines: medicines ?? this.medicines,
       water: water ?? this.water,
       followUp: followUp ?? this.followUp,
+      movement: movement ?? this.movement,
+      sleep: sleep ?? this.sleep,
+      waterIntervalHours: waterIntervalHours ?? this.waterIntervalHours,
+      movementHour: movementHour ?? this.movementHour,
+      sleepHour: sleepHour ?? this.sleepHour,
     );
   }
 }

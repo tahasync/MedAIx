@@ -11,6 +11,14 @@ import pytest
 import simplify as simplify_module
 
 
+def test_matched_term_details_report_glossary_terms_and_preserve_source_values() -> None:
+    text = "Hemoglobin 14.8 g/dL (reference 12.0-13.5)"
+    details = simplify_module.matched_term_details(text)
+    assert {item["original_term"].lower() for item in details} >= {"hemoglobin", "g/dl"}
+    assert all({"original_term", "plain_language", "category"} <= item.keys() for item in details)
+    assert "14.8 g/dL" in text and "12.0-13.5" in text
+
+
 def test_simplifier_loads_only_the_needed_scipacy_components() -> None:
     assert simplify_module._NLP.meta["name"] == "core_sci_sm"
     assert "parser" in simplify_module._NLP.pipe_names

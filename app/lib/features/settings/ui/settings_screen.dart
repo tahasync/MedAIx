@@ -39,10 +39,15 @@ class SettingsScreen extends ConsumerWidget {
       ref.invalidate(fastingPreferencesProvider(userId));
       return;
     }
+    final FastingPreferences saved = await store.readPreferences();
+    if (!context.mounted) return;
     final ({int start, int end})? times =
         await showDialog<({int start, int end})>(
           context: context,
-          builder: (_) => const _FastingTimesDialog(),
+          builder: (_) => _FastingTimesDialog(
+            initialStart: saved.startMinutes ?? 4 * 60 + 30,
+            initialEnd: saved.endMinutes ?? 18 * 60 + 45,
+          ),
         );
     if (times == null) return;
     await store.savePreferences(
@@ -94,7 +99,7 @@ class SettingsScreen extends ConsumerWidget {
       title: 'Delete your MedAIx account?',
       body:
           'This permanently deletes your MedAIx profile, reports, wellness '
-          'records, and Firebase sign-in. You will not be able to recover '
+          'records, and sign-in. You will not be able to recover '
           'this account. Sign in again to confirm.',
       confirmLabel: 'Continue to verification',
       cancelLabel: 'Keep my account',
@@ -156,7 +161,9 @@ class SettingsScreen extends ConsumerWidget {
       } on Object {
         localCachesCleared = false;
       }
-      final AuthResult deleted = await gateway.deleteCurrentAccount();
+      final AuthResult deleted = await gateway.deleteCurrentAccount(
+        password: password,
+      );
       if (!deleted.ok) {
         // API data has already been removed. Sign out so later API requests
         // cannot recreate a blank server profile under the surviving UID.
@@ -168,7 +175,7 @@ class SettingsScreen extends ConsumerWidget {
         if (!context.mounted) return;
         showToast(
           context,
-          'Your MedAIx data was deleted, but Firebase could not remove the '
+          'Your MedAIx data was deleted, but the sign-in provider could not remove the '
           'account. You were signed out. ${deleted.message ?? 'Sign in to retry.'}'
           '${localCachesCleared ? '' : ' Some local cached data could not be cleared.'}',
         );
@@ -217,14 +224,18 @@ class SettingsScreen extends ConsumerWidget {
           AppCard(
             child: ListRows(
               rows: [
-                if (features.reminders)
-                  ListRow(
-                    title: 'Reminders',
-                    onTap: () => context.go(AppRoutes.reminders),
-                  ),
+                ListRow(
+                  title: 'Reminders & notifications',
+                  onTap: () => context.go(AppRoutes.reminders),
+                ),
                 ListRow(
                   title: 'Fasting mode',
-                  subtitle: 'Device only. Set your own start and end times.',
+                  subtitle: fasting?.enabled == true && fasting!.hasTimes
+                      ? '${_formatClock(context, fasting.startMinutes!)} – ${_formatClock(context, fasting.endMinutes!)} · Tap row to edit times'
+                      : 'Device only. Set your own start and end times.',
+                  onTap: fasting?.enabled == true
+                      ? () => unawaited(_setFastingMode(context, ref, true))
+                      : null,
                   trailing: AppSwitch(
                     value: fasting?.enabled ?? false,
                     label: 'Fasting mode',
@@ -234,10 +245,13 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 ListRow(
                   title: 'Dark appearance',
+                  subtitle: followSystem
+                      ? 'Controlled by your device theme'
+                      : null,
                   trailing: AppSwitch(
                     value: effectiveDark,
                     label: 'Dark appearance',
-                    onChanged: theme.setDark,
+                    onChanged: followSystem ? null : theme.setDark,
                   ),
                 ),
                 ListRow(
@@ -585,41 +599,69 @@ class _SheetFrame extends StatelessWidget {
   }
 }
 
+String _formatClock(BuildContext context, int minutes) {
+  final TimeOfDay time = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
+  return MaterialLocalizations.of(context).formatTimeOfDay(time);
+}
+
 class _FastingTimesDialog extends StatefulWidget {
-  const _FastingTimesDialog();
+  const _FastingTimesDialog({
+    required this.initialStart,
+    required this.initialEnd,
+  });
+
+  final int initialStart;
+  final int initialEnd;
 
   @override
   State<_FastingTimesDialog> createState() => _FastingTimesDialogState();
 }
 
 class _FastingTimesDialogState extends State<_FastingTimesDialog> {
-  final TextEditingController _start = TextEditingController();
-  final TextEditingController _end = TextEditingController();
+  late TimeOfDay _start;
+  late TimeOfDay _end;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _start = TimeOfDay(
+      hour: widget.initialStart ~/ 60,
+      minute: widget.initialStart % 60,
+    );
+    _end = TimeOfDay(
+      hour: widget.initialEnd ~/ 60,
+      minute: widget.initialEnd % 60,
+    );
+  }
+
+  @override
   void dispose() {
-    _start.dispose();
-    _end.dispose();
     super.dispose();
   }
 
-  int? _minutes(String value) {
-    final RegExpMatch? match = RegExp(
-      r'^(\d{1,2}):(\d{2})$',
-    ).firstMatch(value.trim());
-    if (match == null) return null;
-    final int hour = int.parse(match.group(1)!);
-    final int minute = int.parse(match.group(2)!);
-    if (hour > 23 || minute > 59) return null;
-    return hour * 60 + minute;
+  Future<void> _pick(bool start) async {
+    final TimeOfDay? value = await showTimePicker(
+      context: context,
+      initialTime: start ? _start : _end,
+      helpText: start ? 'Choose start time' : 'Choose end time',
+    );
+    if (value == null || !mounted) return;
+    setState(() {
+      if (start) {
+        _start = value;
+      } else {
+        _end = value;
+      }
+      _error = null;
+    });
   }
 
   void _save() {
-    final int? start = _minutes(_start.text);
-    final int? end = _minutes(_end.text);
-    if (start == null || end == null || start == end) {
-      setState(() => _error = 'Enter two different times in 24-hour format.');
+    final int start = _start.hour * 60 + _start.minute;
+    final int end = _end.hour * 60 + _end.minute;
+    if (start == end) {
+      setState(() => _error = 'Choose two different times.');
       return;
     }
     Navigator.of(context).pop((start: start, end: end));
@@ -631,15 +673,26 @@ class _FastingTimesDialogState extends State<_FastingTimesDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
-          controller: _start,
-          decoration: const InputDecoration(labelText: 'Start time (HH:MM)'),
-          keyboardType: TextInputType.datetime,
+        _TimePickerRow(
+          label: 'Start time',
+          time: _start,
+          onTap: () => _pick(true),
         ),
-        TextField(
-          controller: _end,
-          decoration: const InputDecoration(labelText: 'End time (HH:MM)'),
-          keyboardType: TextInputType.datetime,
+        const SizedBox(height: 12),
+        _TimePickerRow(
+          label: 'End time',
+          time: _end,
+          onTap: () => _pick(false),
+        ),
+        const SizedBox(height: AppSpace.md),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Fasting window: ${_durationLabel(_start, _end)}',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
         if (_error != null)
           Padding(
@@ -649,12 +702,86 @@ class _FastingTimesDialogState extends State<_FastingTimesDialog> {
       ],
     ),
     actions: [
-      TextButton(
+      OutlinedButton(
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Cancel'),
       ),
-      TextButton(onPressed: _save, child: const Text('Save')),
+      FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: context.colors.primary),
+        onPressed: _save,
+        child: const Text('Save'),
+      ),
     ],
+  );
+}
+
+String _durationLabel(TimeOfDay start, TimeOfDay end) {
+  final int startMinutes = start.hour * 60 + start.minute;
+  final int endMinutes = end.hour * 60 + end.minute;
+  final int duration = (endMinutes - startMinutes + 1440) % 1440;
+  final int hours = duration ~/ 60;
+  final int minutes = duration % 60;
+  return minutes == 0 ? '$hours h' : '$hours h $minutes m';
+}
+
+class _TimePickerRow extends StatelessWidget {
+  const _TimePickerRow({
+    required this.label,
+    required this.time,
+    required this.onTap,
+  });
+
+  final String label;
+  final TimeOfDay time;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: AppRadius.inputAll,
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
+      ),
+      decoration: BoxDecoration(
+        border: Border.all(color: context.colors.hairline),
+        borderRadius: AppRadius.inputAll,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.access_time,
+            size: AppSize.icon,
+            color: context.colors.muted,
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: context.colors.muted),
+                ),
+                Text(
+                  MaterialLocalizations.of(context).formatTimeOfDay(time),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.edit_outlined,
+            size: AppSize.iconSmall,
+            color: context.colors.muted,
+          ),
+        ],
+      ),
+    ),
   );
 }
 

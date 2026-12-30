@@ -54,7 +54,7 @@ void main() {
     expect(const FeatureFlags(13).doctorPortal, isTrue);
     expect(const FeatureFlags(13).reminders, isTrue);
     expect(const FeatureFlags(13).dataExport, isTrue);
-    expect(const FeatureFlags(5).healthConnect, isFalse);
+    expect(const FeatureFlags(5).healthConnect, isTrue);
     expect(const FeatureFlags(5, healthConnect: true).healthConnect, isTrue);
     expect(const FeatureFlags.all().sprint, kAllSprints);
   });
@@ -117,21 +117,23 @@ void main() {
     expect(find.text('See my trends'), findsNothing);
   });
 
-  testWidgets('Settings hides reminders and sharing rows', (tester) async {
-    await usePhone(tester);
-    await tester.pumpWidget(
-      testAppAt('/settings', overrides: fakeOverrides(sprint: kBuildSprint)),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Settings keeps reminders visible when optional rows are hidden',
+    (tester) async {
+      await usePhone(tester);
+      await tester.pumpWidget(
+        testAppAt('/settings', overrides: fakeOverrides(sprint: kBuildSprint)),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Dark appearance'), findsOneWidget);
-    expect(find.text('Profile and health details'), findsOneWidget);
-    expect(find.text('Reminders'), findsNothing);
-    expect(find.text('Records'), findsNothing);
-    expect(find.text('Share with doctor'), findsNothing);
-    expect(find.text('Doctor portal'), findsNothing);
-    expect(find.text('Export my data'), findsNothing);
-  });
+      expect(find.text('Dark appearance'), findsOneWidget);
+      expect(find.text('Reminders & notifications'), findsOneWidget);
+      expect(find.text('Records'), findsNothing);
+      expect(find.text('Share with doctor'), findsNothing);
+      expect(find.text('Doctor portal'), findsNothing);
+      expect(find.text('Export my data'), findsNothing);
+    },
+  );
 
   testWidgets('a demo build (all sprints) shows all five tabs', (tester) async {
     await usePhone(tester);

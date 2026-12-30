@@ -69,6 +69,7 @@ class LabReport {
     this.parseNote,
     this.statusCode,
     this.duplicate = false,
+    this.matchedTerms = const <Map<String, String>>[],
   });
 
   final int id;
@@ -110,6 +111,7 @@ class LabReport {
   final String? parseNote;
   final String? statusCode;
   final bool duplicate;
+  final List<Map<String, String>> matchedTerms;
 
   bool get hasValues => values.isNotEmpty;
 
@@ -133,6 +135,7 @@ class LabReport {
     String? parseNote,
     String? statusCode,
     bool? duplicate,
+    List<Map<String, String>>? matchedTerms,
   }) {
     return LabReport(
       id: id,
@@ -155,6 +158,7 @@ class LabReport {
       parseNote: parseNote ?? this.parseNote,
       statusCode: statusCode ?? this.statusCode,
       duplicate: duplicate ?? this.duplicate,
+      matchedTerms: matchedTerms ?? this.matchedTerms,
     );
   }
 }
@@ -191,6 +195,9 @@ class TrendSeries {
     this.referenceRangeLabel,
     this.alertTitle,
     this.alertBody,
+    this.reasoningFactors = const <String>[],
+    this.provenance,
+    this.ocrConfidence,
   });
 
   final String marker;
@@ -208,6 +215,9 @@ class TrendSeries {
   final String? referenceRangeLabel;
   final String? alertTitle;
   final String? alertBody;
+  final List<String> reasoningFactors;
+  final String? provenance;
+  final double? ocrConfidence;
 
   /// Screen-reader description of the whole chart.
   String get semanticDescription {

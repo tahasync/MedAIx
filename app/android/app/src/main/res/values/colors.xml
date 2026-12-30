@@ -4,4 +4,12 @@
          lives in values-night. Must stay a single flat hex — no gradient. -->
     <color name="splash_background">#F7F4F2</color>
     <color name="ic_launcher_background">#182346</color>
+    <color name="medaix_navy">#182346</color>
+    <color name="medaix_lavender">#E6B8DC</color>
+    <color name="medaix_white">#FFFFFF</color>
+    <color name="medaix_surface_light">#F7F5FA</color>
+    <color name="medaix_widget_surface">#F7EFF8</color>
+    <color name="medaix_widget_text">#182346</color>
+    <color name="medaix_widget_muted">#625D70</color>
+    <color name="medaix_widget_track">#DCCFE0</color>
 </resources>

@@ -54,6 +54,7 @@ class SimplifyResult {
     required this.note,
     this.statusCode,
     this.statusText,
+    this.matchedTerms = const <Map<String, String>>[],
   });
 
   factory SimplifyResult.fromJson(Map<String, dynamic> json) {
@@ -66,6 +67,17 @@ class SimplifyResult {
       note: json['note'] as String? ?? '',
       statusCode: json['status_code'] as String?,
       statusText: json['status_text'] as String?,
+      matchedTerms:
+          (json['matched_terms'] as List<dynamic>? ?? const <dynamic>[])
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (term) => <String, String>{
+                  'original_term': term['original_term'] as String? ?? '',
+                  'plain_language': term['plain_language'] as String? ?? '',
+                  'category': term['category'] as String? ?? 'lab term',
+                },
+              )
+              .toList(),
     );
   }
 
@@ -77,6 +89,7 @@ class SimplifyResult {
   final String note;
   final String? statusCode;
   final String? statusText;
+  final List<Map<String, String>> matchedTerms;
 }
 
 /// One row from `GET /reports`, used by the report-history screen.

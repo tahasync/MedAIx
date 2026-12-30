@@ -8,6 +8,7 @@ import 'package:tahasync_medaix/data/fake/fake_repositories.dart';
 import 'package:tahasync_medaix/data/repositories.dart';
 import 'package:tahasync_medaix/features/reports/data/report_models.dart';
 import 'package:tahasync_medaix/features/reports/ui/reports_screen.dart';
+import 'package:tahasync_medaix/features/reports/ui/explainability_card.dart';
 import 'package:tahasync_medaix/features/reports/ui/trends_screen.dart';
 
 import 'support/test_app.dart';
@@ -184,7 +185,7 @@ void main() {
       await pumpAt(tester, AppRoutes.report(3));
 
       expect(find.text('Blood test'), findsOneWidget);
-      expect(find.text('Blood test · 18 Oct 2026'), findsOneWidget);
+      expect(find.text('18 Oct 2026 · Extracted from report'), findsOneWidget);
       expect(find.text('In plain words'), findsOneWidget);
       expect(
         find.textContaining('Your blood sugar average is slightly high.'),
@@ -193,6 +194,8 @@ void main() {
       expect(find.text('HbA1c'), findsOneWidget);
       expect(find.text('6.4 %'), findsOneWidget);
       expect(find.text('High'), findsOneWidget);
+      expect(find.byType(RangeGaugeBar), findsNWidgets(4));
+      expect(find.text('Why this insight?'), findsNWidgets(3));
       expect(find.text('Slightly high'), findsOneWidget);
       expect(find.text('Normal'), findsNWidgets(2));
       expect(find.byType(StatusLabel), findsNWidgets(4));
@@ -248,14 +251,16 @@ void main() {
       await pumpAt(tester, AppRoutes.report(3));
 
       expect(find.byType(SelectableText), findsNothing);
-      await tester.tap(find.widgetWithText(AppChip, 'Original text'));
+      final Finder original = find.text('Original text');
+      await tester.ensureVisible(original);
+      await tester.tap(original);
       await tester.pumpAndSettle();
 
       expect(find.byType(SelectableText), findsOneWidget);
       expect(find.textContaining('HbA1c 6.4 % (4.0 - 6.0)'), findsOneWidget);
       expect(find.text('6.4 %'), findsNothing);
 
-      await tester.tap(find.widgetWithText(AppChip, 'Plain words'));
+      await tester.tap(find.text('Plain words'));
       await tester.pumpAndSettle();
       expect(find.text('6.4 %'), findsOneWidget);
     });
@@ -349,6 +354,11 @@ void main() {
       expect(find.text('1 Oct 2026 · 6.4 %'), findsOneWidget);
       expect(find.text('Rising 3 times in a row'), findsOneWidget);
       expect(find.text('Find a specialist'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('MedAIx explains reports; it is not a diagnosis.'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.text('MedAIx explains reports; it is not a diagnosis.'),
         findsOneWidget,

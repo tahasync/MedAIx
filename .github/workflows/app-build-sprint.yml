@@ -9,9 +9,9 @@ on:
         default: 6
         required: true
       health_connect:
-        description: Include the opt-in Health Connect step import
+        description: Include optional Health Connect sync
         type: boolean
-        default: false
+        default: true
         required: false
   pull_request:
     paths:
@@ -75,7 +75,7 @@ jobs:
         run: >-
           flutter build apk --debug
           --dart-define=MEDAIX_SPRINT=${{ inputs.sprint || 6 }}
-          --dart-define=MEDAIX_HEALTH_CONNECT=${{ inputs.health_connect || false }}
+          --dart-define=MEDAIX_HEALTH_CONNECT=${{ github.event_name != 'workflow_dispatch' || inputs.health_connect }}
 
       - name: Verify APK exists
         run: |

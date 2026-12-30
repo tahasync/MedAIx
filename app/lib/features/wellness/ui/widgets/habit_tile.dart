@@ -22,7 +22,9 @@ class HabitTile extends StatelessWidget {
     this.fluidLimit = false,
     this.pendingSync = false,
     this.pairedActions = false,
+    this.equalActions = false,
     this.accent,
+    this.sourceLabel,
   });
 
   final IconData icon;
@@ -36,7 +38,9 @@ class HabitTile extends StatelessWidget {
   final bool fluidLimit;
   final bool pendingSync;
   final bool pairedActions;
+  final bool equalActions;
   final ClayAccent? accent;
+  final String? sourceLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -50,9 +54,44 @@ class HabitTile extends StatelessWidget {
             IconTile(icon: icon, accent: accent),
             const SizedBox(width: AppSpace.sm),
             Expanded(
-              child: Text(
-                title,
-                style: text.titleSmall?.copyWith(color: accent?.ink),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(color: accent?.ink),
+                    ),
+                  ),
+                  if (sourceLabel != null && sourceLabel!.isNotEmpty) ...[
+                    const SizedBox(width: AppSpace.xxs),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 64),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.surface2,
+                          borderRadius: AppRadius.pill,
+                          border: Border.all(color: c.hairline),
+                        ),
+                        child: Semantics(
+                          label: 'Synced · $sourceLabel',
+                          excludeSemantics: true,
+                          child: Text(
+                            'Sync · ${_shortSource(sourceLabel!)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelSmall?.copyWith(color: c.muted),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
@@ -114,9 +153,22 @@ class HabitTile extends StatelessWidget {
         QuickAddChips(
           options: actions,
           pairedActions: pairedActions,
+          equalWidth: equalActions,
           fixedWidth: 64,
         ),
       ],
     );
   }
+}
+
+String _shortSource(String source) {
+  final String value = source.toLowerCase();
+  if (value.contains('samsung') || value.contains('galaxy')) return 'Galaxy';
+  if (value.contains('pixel')) return 'Pixel';
+  if (value.contains('fitbit')) return 'Fitbit';
+  if (value.contains('garmin')) return 'Garmin';
+  if (value.contains('wear os') || value.contains('wearos')) return 'Wear OS';
+  if (value.contains('phone')) return 'Phone';
+  if (value.contains('watch')) return 'Watch';
+  return 'Health';
 }

@@ -254,7 +254,7 @@ void main() {
       of: find.text('750'),
       matching: find.byType(BentoTile),
     );
-    expect(tester.getSize(waterTile).height, lessThan(280));
+    expect(tester.getSize(waterTile).height, lessThan(320));
     final Finder stepsTile = find.ancestor(
       of: find.text('4,120'),
       matching: find.byType(BentoTile),
@@ -277,7 +277,15 @@ void main() {
           .map((AppChip chip) => tester.getSize(find.byWidget(chip)).width)
           .toList();
       expect(actionWidths, isNotEmpty);
-      expect(actionWidths, everyElement(64));
+      expect(
+        actionWidths,
+        everyElement(greaterThanOrEqualTo(AppSize.buttonSmall)),
+      );
+      expect(
+        actionWidths.toSet().length,
+        1,
+        reason: 'quick actions should align',
+      );
       final Finder firstChip = find
           .descendant(of: tile, matching: find.byType(AppChip))
           .first;
@@ -285,13 +293,16 @@ void main() {
         of: firstChip,
         matching: find.byType(ClaySurface),
       );
-      expect(tester.getSize(surface).width, 64);
+      expect(
+        tester.getSize(surface).width,
+        greaterThanOrEqualTo(AppSize.buttonSmall),
+      );
     }
     expect(
       tester
           .getSize(find.bySemanticsLabel('Add 250 millilitres of water'))
           .height,
-      greaterThanOrEqualTo(AppSize.button),
+      greaterThanOrEqualTo(AppSize.buttonSmall),
     );
     final Finder movementTile = habitTiles.last;
     expect(tester.widget<BentoTile>(movementTile).span, 2);

@@ -21,6 +21,7 @@ import '../data/report_models.dart';
 import '../data/reports_repository.dart';
 import '../data/severity.dart';
 import '../providers/trends_providers.dart';
+import 'explainability_card.dart';
 import 'trend_chart.dart';
 
 class TrendsScreen extends ConsumerWidget {
@@ -373,6 +374,21 @@ class _TrendBody extends StatelessWidget {
                 ),
                 if (series.alertBody != null)
                   Text(series.alertBody!, style: text.bodyMedium),
+                if (series.points.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.md),
+                  ExplainabilityCard(
+                    reason: series.reasoningFactors.isNotEmpty
+                        ? series.reasoningFactors.join(' ')
+                        : series.alertBody ??
+                              'The trend compares the same biomarker across ${series.points.length} reports against the available reference range.',
+                    triggeringValue:
+                        '${formatTrendValue(series.points.last.value)} ${series.unit} · ${_trendDateLabel(series.points.last.date)}',
+                    provenance:
+                        series.provenance ??
+                        'Uploaded lab reports · values shown with their original units',
+                    confidence: series.ocrConfidence,
+                  ),
+                ],
                 Consumer(
                   builder: (context, ref, _) =>
                       ref.watch(featuresProvider).doctorMatch
@@ -393,6 +409,9 @@ class _TrendBody extends StatelessWidget {
     );
   }
 }
+
+String _trendDateLabel(DateTime date) =>
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
 class _TrendsLoading extends StatelessWidget {
   const _TrendsLoading();

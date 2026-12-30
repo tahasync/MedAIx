@@ -15,11 +15,17 @@ class WellnessHero extends StatelessWidget {
     required this.day,
     required this.isZero,
     this.fastingDay = false,
+    this.nextAction,
+    this.onNextAction,
+    this.actionLabel,
   });
 
   final WellnessDay day;
   final bool isZero;
   final bool fastingDay;
+  final String? nextAction;
+  final VoidCallback? onNextAction;
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -56,10 +62,18 @@ class WellnessHero extends StatelessWidget {
     final Widget summary = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(isZero ? 'Start your day' : 'Habit score', style: text.titleLarge),
+        Text(
+          isZero
+              ? 'Start your day'
+              : nextAction == null
+              ? 'Habit score'
+              : 'Next best action',
+          style: text.titleLarge,
+        ),
         const SizedBox(height: AppSpace.xs),
         Text(
-          isZero ? 'Start with a glass of water.' : day.nextStep,
+          nextAction ??
+              (isZero ? 'Start with a glass of water.' : day.nextStep),
           style: text.bodyMedium,
         ),
       ],
@@ -84,7 +98,26 @@ class WellnessHero extends StatelessWidget {
                 children: [
                   ring,
                   const SizedBox(width: AppSpace.lg),
-                  Expanded(child: summary),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        summary,
+                        if (onNextAction != null && actionLabel != null) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          AppChip(
+                            label: actionLabel!,
+                            semanticsLabel: actionLabel!,
+                            selected: true,
+                            showCheck: false,
+                            compact: true,
+                            tapHaptic: true,
+                            onTap: onNextAction,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ),
               if (stacked) const SizedBox(height: AppSpace.lg),

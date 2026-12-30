@@ -9,7 +9,7 @@ documentation, deployment coordination, and CI/CD evidence.
 - **Sprint 1:** camera capture with an explained runtime permission, report
   file selection, English-only OCR progress, results, and recovery states,
   alongside the API health check.
-- **Sprint 2:** Firebase sign-in (Google or email), a three-step onboarding
+- **Sprint 2:** Neon email/password sign-in and Firebase Google Sign-In, a three-step onboarding
   questionnaire that gates the app until the profile is complete, a profile
   screen (view, edit, delete), and the simplified-report screen that lists
   scanned reports and rewrites a chosen one in plain language with a
@@ -17,9 +17,10 @@ documentation, deployment coordination, and CI/CD evidence.
 - **Sprint 3–5:** numeric report values and trends, API-backed wellness logs,
   retry-safe report upload, profile-aware refresh, and data-deletion cleanup
   across server and local caches.
-- **UI foundation:** a flat, token-driven five-tab design system with Home,
-  Reports, Wellness and More enabled in the Sprint 6 build. Medicines, sharing,
-  doctor matching and reminders remain gated until their roadmap sprints.
+- **UI foundation:** token-driven navigation with Home, Reports, Wellness and
+  More enabled in Sprint 6. Wellness includes quick actions, weekly progress,
+  optional Health Connect sync and Android home screen widgets. Reminders are
+  available in Settings.
 
 See the [root README](../README.md) for the full stack and deployment notes,
 [`docs/color-system.md`](../docs/color-system.md) for the palette, and
@@ -47,14 +48,14 @@ Point the client at a local API. Ensure the ignored Android Firebase config
 exists at `android/app/google-services.json` before running:
 
 ```bash
-flutter run \
-  --dart-define=API_BASE_URL=http://localhost:8000
+flutter run
 ```
 
-From the Android emulator the host PC is `10.0.2.2`, so use
-`--dart-define=API_BASE_URL=http://10.0.2.2:8000`. On Windows, the repo-root
-`emulator.bat` starts the `Pixel_9` Android Virtual Device with host GPU by
-default; set `MEDAIX_AVD_NAME` to choose another installed AVD. `api.bat` starts
+Android emulator builds automatically use `http://10.0.2.2:8000` to reach the
+host PC; web and desktop builds use `http://localhost:8000`. For a physical
+Android device, override `API_BASE_URL` with the host PC's LAN address. On Windows, the repo-root
+`emulator.bat` starts the `Medium_Phone_API_37.0` Android Virtual Device with
+host GPU by default; set `MEDAIX_AVD_NAME` to choose another installed AVD. `api.bat` starts
 the API in a separate shell. The emulator can reach the host API at
 `http://10.0.2.2:8000`.
 
@@ -65,8 +66,9 @@ flutter run --dart-define=API_BASE_URL=https://medaix.onrender.com \
   --dart-define=MEDAIX_SPRINT=6
 ```
 
-`API_BASE_URL` defaults to `http://localhost:8000`, so it is only needed when
-targeting something else. Release builds bake it in at compile time — see
+`API_BASE_URL` defaults to `http://10.0.2.2:8000` on Android emulators and to
+`http://localhost:8000` on web and desktop, so it is only needed when targeting
+something else. Release builds bake it in at compile time — see
 `.github/workflows/app-build.yml`, which reads it from the `API_BASE_URL`
 repository variable and fails the build if unset rather than shipping an APK
 pointing at localhost.
@@ -75,9 +77,9 @@ pointing at localhost.
 
 | Flag | Default | Purpose |
 | --- | --- | --- |
-| `API_BASE_URL` | `http://localhost:8000` | API root |
+| `API_BASE_URL` | Android emulator: `http://10.0.2.2:8000`; web/desktop: `http://localhost:8000` | API root |
 | `MEDAIX_SPRINT` | `6` | Sprint this build represents; tabs, tiles, settings rows and routes from later sprints are hidden (`13` shows everything for a demo) |
-| `MEDAIX_HEALTH_CONNECT` | `false` | Enable optional Health Connect daily step import for a test build |
+| `MEDAIX_HEALTH_CONNECT` | `true` | Show the Health Connect connection and import controls (set to `false` to hide them) |
 | `MEDAIX_FAKE_DATA` | `false` | Use in-memory fakes for reports and profile too (no backend needed) |
 | `API_HEALTH_TIMEOUT` | `30` | Seconds to wait for one health probe |
 | `API_HEALTH_ATTEMPTS` | `3` | Retries before reporting unreachable |

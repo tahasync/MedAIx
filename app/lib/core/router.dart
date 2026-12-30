@@ -386,6 +386,29 @@ class _ShellBody extends ConsumerWidget {
               left: 0,
               right: 0,
               bottom: 0,
+              height: AppSize.navInset + AppSize.navHeight + 28,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        context.colors.background.withValues(alpha: 0),
+                        context.colors.background.withValues(alpha: .82),
+                        context.colors.background,
+                      ],
+                      stops: const <double>[0, .55, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (!keyboardOpen)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
               child: FloatingNav(
                 items: navItemsFor(ref.watch(featuresProvider)),
                 selectedIndex: shell.currentIndex,

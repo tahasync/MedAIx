@@ -4,7 +4,7 @@
      Foreground/background/monochrome PNGs are maintained by
      `tool/generate_icons.py`; do not hand-edit the bitmaps. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/ic_launcher_background"/>
-    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <background android:drawable="@drawable/medaix_adaptive_background"/>
+    <foreground android:drawable="@drawable/medaix_adaptive_foreground"/>
     <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
 </adaptive-icon>

@@ -9,7 +9,6 @@ import 'package:tahasync_medaix/features/auth/providers/auth_providers.dart';
 import 'package:tahasync_medaix/features/auth/providers/sign_up_providers.dart';
 import 'package:tahasync_medaix/features/auth/ui/sign_in_screen.dart';
 import 'package:tahasync_medaix/features/onboarding/ui/onboarding_screen.dart';
-import 'package:tahasync_medaix/features/profile/data/profile_repository.dart';
 import 'package:tahasync_medaix/features/profile/providers/profile_form.dart';
 
 import 'support/test_app.dart';
@@ -27,28 +26,6 @@ class _RejectingGateway extends FakeAuthGateway {
   }) async {
     signInCalls++;
     return const AuthResult(message: 'That email or password is incorrect.');
-  }
-}
-
-class _UnverifiedGateway extends FakeAuthGateway {
-  _UnverifiedGateway() : super(session: null);
-
-  int signInCalls = 0;
-  String? resentEmail;
-
-  @override
-  Future<AuthResult> signIn({
-    required String email,
-    required String password,
-  }) async {
-    signInCalls++;
-    return const AuthResult(needsEmailVerification: true);
-  }
-
-  @override
-  Future<AuthResult> resendEmailVerification({required String email}) async {
-    resentEmail = email;
-    return const AuthResult(needsEmailVerification: true);
   }
 }
 
@@ -201,45 +178,6 @@ void main() {
     expect(find.byType(SignInScreen), findsOneWidget);
   });
 
-  testWidgets('unverified sign-in offers an explicit fresh link resend', (
-    tester,
-  ) async {
-    await usePhone(tester);
-    final _UnverifiedGateway gateway = _UnverifiedGateway();
-    await tester.pumpWidget(
-      testApp(
-        overrides: [
-          ...fakeOverrides(session: null),
-          authGatewayProvider.overrideWithValue(gateway),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Email'),
-      'test@example.com',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Password'),
-      'secret123',
-    );
-    await _tap(tester, _signInButton());
-
-    expect(gateway.signInCalls, 1);
-    expect(find.text('Resend verification link'), findsOneWidget);
-    expect(
-      find.textContaining('account’s email is not verified'),
-      findsOneWidget,
-    );
-    await _tap(tester, find.text('Resend verification link'));
-    expect(gateway.resentEmail, 'test@example.com');
-    expect(
-      find.textContaining('A fresh verification link was sent.'),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('short password is rejected before calling the gateway', (
     tester,
   ) async {
@@ -325,9 +263,7 @@ void main() {
       expect(_enabled(tester, _createButton()), isFalse);
     });
 
-    testWidgets('name and Firebase password rules show as checks', (
-      tester,
-    ) async {
+    testWidgets('name and password rules show as checks', (tester) async {
       await usePhone(tester);
       await tester.pumpWidget(testApp(overrides: fakeOverrides(session: null)));
       await tester.pumpAndSettle();
@@ -423,95 +359,41 @@ void main() {
       expect(find.text('14 May 1990'), findsOneWidget);
     });
 
-    testWidgets('sign-up verifies email, then onboarding saves Screen 1', (
-      tester,
-    ) async {
-      await usePhone(tester);
-      final FakeAuthGateway gateway = FakeAuthGateway(session: null);
-      final FakeProfileRepository profiles = FakeProfileRepository(
-        latency: Duration.zero,
-        seed: kFreshProfile,
-      );
-      await tester.pumpWidget(
-        testApp(
-          overrides: fakeOverrides(
-            session: null,
-            gateway: gateway,
-            profileRepository: profiles,
+    testWidgets(
+      'sign-up creates Neon session, then onboarding saves Screen 1',
+      (tester) async {
+        await usePhone(tester);
+        final FakeAuthGateway gateway = FakeAuthGateway(session: null);
+        final FakeProfileRepository profiles = FakeProfileRepository(
+          latency: Duration.zero,
+          seed: kFreshProfile,
+        );
+        await tester.pumpWidget(
+          testApp(
+            overrides: fakeOverrides(
+              session: null,
+              gateway: gateway,
+              profileRepository: profiles,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await _openCreateAccount(tester);
-      await _fillScreenOne(tester);
-
-      await _tap(tester, _createButton());
-      expect(gateway.signUpCalls, 1);
-      expect(gateway.lastSignUpEmail, 'ada@example.com');
-      expect(find.text('Verify your email'), findsOneWidget);
-      expect(
-        find.text('We sent a verification link to ada@example.com'),
-        findsOneWidget,
-      );
-      // Nothing saved yet: there is no session.
-      expect(profiles.savedBodies, isEmpty);
-
-      await _tap(tester, find.text('Send another link'));
-      expect(gateway.resendCalls, 1);
-      expect(
-        find.text('We sent a new verification link to ada@example.com.'),
-        findsOneWidget,
-      );
-
-      await _tap(tester, find.text('I verified my email'));
-      expect(gateway.verifyCalls, 1);
-
-      // Session exists → shell gate → onboarding at Screen 2.
-      expect(find.byType(SignInScreen), findsNothing);
-      expect(find.byType(OnboardingScreen), findsOneWidget);
-      expect(find.text('Your health basics'), findsOneWidget);
-      expect(find.textContaining('Step 2 of 3'), findsOneWidget);
-
-      // Screen 1 reached /profile as a partial update.
-      expect(profiles.savedBodies, hasLength(1));
-      expect(profiles.savedBodies.single, <String, dynamic>{
-        'name': 'Ada Lovelace',
-        'date_of_birth': '1990-05-14',
-        'sex_at_birth': 'female',
-        'consent': <String, dynamic>{'terms': true, 'health_data': true},
-      });
-      expect(profiles.current.onboardingComplete, isTrue);
-      expect(profiles.current.consent?.version, kConsentVersion);
-      // The answers are no longer held by the sign-up provider.
-      final ProviderContainer container = ProviderScope.containerOf(
-        tester.element(find.byType(OnboardingScreen)),
-      );
-      expect(container.read(signUpProvider).name, isEmpty);
-      expect(container.read(signUpHandoffProvider), isNull);
-    });
-
-    testWidgets('a project without email confirmation signs straight in', (
-      tester,
-    ) async {
-      await usePhone(tester);
-      await tester.pumpWidget(
-        testApp(
-          overrides: fakeOverrides(
-            session: null,
-            profile: kFreshProfile,
-            gateway: FakeAuthGateway(session: null, confirmEmail: false),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await _openCreateAccount(tester);
-      await _fillScreenOne(tester);
-      await _tap(tester, _createButton());
-
-      expect(find.byType(OnboardingScreen), findsOneWidget);
-      expect(find.text('Your health basics'), findsOneWidget);
-    });
-
+        );
+        await tester.pumpAndSettle();
+        await _openCreateAccount(tester);
+        await _fillScreenOne(tester);
+        await _tap(tester, _createButton());
+        expect(gateway.signUpCalls, 1);
+        expect(gateway.lastSignUpEmail, 'ada@example.com');
+        expect(find.byType(OnboardingScreen), findsOneWidget);
+        expect(find.text('Your health basics'), findsOneWidget);
+        expect(profiles.savedBodies, hasLength(1));
+        expect(profiles.savedBodies.single, <String, dynamic>{
+          'name': 'Ada Lovelace',
+          'date_of_birth': '1990-05-14',
+          'sex_at_birth': 'female',
+          'consent': <String, dynamic>{'terms': true, 'health_data': true},
+        });
+      },
+    );
     testWidgets('fits a 320 dp screen at 200 % text scale without overflow', (
       tester,
     ) async {

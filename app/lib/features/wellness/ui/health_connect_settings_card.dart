@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/widgets.dart';
+import '../../auth/providers/auth_providers.dart';
 import '../../../theme/app_theme.dart';
 import '../data/health_connect_repository.dart';
+import '../data/wellness_widget_service.dart';
 import '../providers/health_connect_providers.dart';
 import '../providers/wellness_providers.dart';
 
@@ -29,10 +31,14 @@ class _HealthConnectSettingsCardState
   }
 
   Future<void> _refresh() async {
-    final HealthConnectStatus status = await ref
-        .read(healthConnectRepositoryProvider)
-        .status();
-    if (mounted) setState(() => _status = status);
+    try {
+      final HealthConnectStatus status = await ref
+          .read(healthConnectRepositoryProvider)
+          .status();
+      if (mounted) setState(() => _status = status);
+    } on Object {
+      if (mounted) setState(() => _status = HealthConnectStatus.unavailable);
+    }
   }
 
   Future<void> _toggle(bool enabled) async {
@@ -47,17 +53,25 @@ class _HealthConnectSettingsCardState
         if (!mounted) return;
         setState(() => _status = status);
         if (status == HealthConnectStatus.connected) {
+          final bool backgroundAllowed = await repository
+              .requestBackgroundReadPermission();
+          await WellnessWidgetService.scheduleHealthSync(backgroundAllowed);
+          final String? userId = ref.read(authControllerProvider)?.userId;
+          if (userId != null) {
+            ref.invalidate(healthConnectSourceLabelProvider(userId));
+          }
           ref.invalidate(wellnessProvider);
           ref.invalidate(wellnessWeekProvider);
         } else if (status == HealthConnectStatus.installRequired) {
           showToast(context, 'Install or update Health Connect to continue.');
         } else if (status == HealthConnectStatus.permissionDenied) {
-          showToast(context, 'Step access was not granted.');
+          showToast(context, 'Health access was not granted.');
         } else if (status == HealthConnectStatus.unavailable ||
             status == HealthConnectStatus.unsupported) {
           showToast(context, 'Health Connect is not available on this device.');
         }
       } else {
+        await WellnessWidgetService.scheduleHealthSync(false);
         await repository.disconnect();
         if (!mounted) return;
         setState(() => _status = HealthConnectStatus.disconnected);
@@ -83,23 +97,23 @@ class _HealthConnectSettingsCardState
     }
   }
 
-  Future<void> _deleteImportedSteps() async {
+  Future<void> _deleteImportedHealth() async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Delete imported steps?'),
+        title: const Text('Delete imported Health Connect data?'),
         content: const Text(
-          'This removes step totals imported from Health Connect from your '
-          'MedAIx wellness history. Other wellness entries stay saved.',
+          'This removes imported steps, sleep and workouts. Other wellness '
+          'entries stay saved.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep steps'),
+            child: const Text('Keep data'),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete imported steps'),
+            child: const Text('Delete imported data'),
           ),
         ],
       ),
@@ -110,9 +124,10 @@ class _HealthConnectSettingsCardState
       await ref.read(healthConnectRepositoryProvider).deleteImportedSteps();
       ref.invalidate(wellnessProvider);
       ref.invalidate(wellnessWeekProvider);
-      if (mounted) showToast(context, 'Imported steps were deleted.');
+      if (mounted)
+        showToast(context, 'Imported Health Connect data was deleted.');
     } on Object {
-      if (mounted) showToast(context, 'Could not delete imported steps.');
+      if (mounted) showToast(context, 'Could not delete imported data.');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -121,10 +136,14 @@ class _HealthConnectSettingsCardState
   @override
   Widget build(BuildContext context) {
     final bool connected = _status == HealthConnectStatus.connected;
+    final String? userId = ref.watch(authControllerProvider)?.userId;
+    final String? sourceLabel = userId == null
+        ? null
+        : ref.watch(healthConnectSourceLabelProvider(userId)).valueOrNull;
     final String statusText = switch (_status) {
       HealthConnectStatus.connected => 'Connected',
       HealthConnectStatus.disconnected => 'Not connected',
-      HealthConnectStatus.permissionDenied => 'Step access not granted',
+      HealthConnectStatus.permissionDenied => 'Health access not granted',
       HealthConnectStatus.installRequired => 'Health Connect needs an update',
       HealthConnectStatus.unavailable => 'Unavailable on this device',
       HealthConnectStatus.unsupported => 'Not supported on this device',
@@ -139,8 +158,9 @@ class _HealthConnectSettingsCardState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Import daily step totals only. MedAIx reads steps from Health '
-                'Connect while the app is open.',
+                'Import steps, sleep and workouts from Health Connect. '
+                'Connect a Galaxy Watch, Pixel Watch, Fitbit or Garmin through '
+                'Health Connect. Background sync runs when Health Connect allows it.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: AppSpace.md),
@@ -148,21 +168,26 @@ class _HealthConnectSettingsCardState
                 rows: [
                   ListRow(
                     title: statusText,
-                    subtitle: 'Read steps only',
+                    subtitle: 'Read steps, sleep and workouts',
                     trailing: AppSwitch(
                       value: connected,
                       label: 'Connect Health Connect',
                       onChanged: _working ? null : _toggle,
                     ),
                   ),
+                  if (connected && sourceLabel != null)
+                    ListRow(
+                      title: sourceLabel,
+                      subtitle: 'Latest synced source',
+                    ),
                   if (_status == HealthConnectStatus.installRequired)
                     ListRow(
                       title: 'Install or update Health Connect',
                       onTap: _working ? null : _install,
                     ),
                   ListRow(
-                    title: 'Delete imported steps',
-                    onTap: _working ? null : _deleteImportedSteps,
+                    title: 'Delete imported Health Connect data',
+                    onTap: _working ? null : _deleteImportedHealth,
                   ),
                 ],
               ),

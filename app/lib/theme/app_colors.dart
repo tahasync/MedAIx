@@ -9,11 +9,14 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-/// The five locked brand hexes. Decorative use only; UI colour comes from
+/// Locked brand hexes. Decorative use only; UI colour comes from
 /// [AppColors].
 abstract final class Brand {
   static const Color ink = Color(0xFF0E0D15);
   static const Color navy = Color(0xFF182346);
+  static const Color lavender = Color(0xFFE6B8DC);
+  static const Color white = Color(0xFFFFFFFF);
+  static const Color surfaceLight = Color(0xFFF7F5FA);
   static const Color steel = Color(0xFF3D5387);
   static const Color slate = Color(0xFF7C83AD);
   static const Color mauve = Color(0xFFBFA9BA);

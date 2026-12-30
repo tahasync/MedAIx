@@ -16,30 +16,21 @@ import 'package:tahasync_medaix/data/fake/fake_repositories.dart';
 import 'package:tahasync_medaix/data/repositories.dart';
 import 'package:tahasync_medaix/features/auth/data/auth_gateway.dart';
 import 'package:tahasync_medaix/features/auth/providers/auth_providers.dart';
+import 'package:tahasync_medaix/features/settings/data/reminder_scheduler.dart';
+import 'package:tahasync_medaix/features/settings/data/settings_repository.dart';
+import 'package:tahasync_medaix/features/settings/providers/settings_providers.dart';
+import 'package:tahasync_medaix/features/wellness/data/fasting_store.dart';
 import 'package:tahasync_medaix/features/profile/data/profile_repository.dart';
 import 'package:tahasync_medaix/main.dart';
 import 'package:tahasync_medaix/theme/app_theme.dart';
 
 class FakeAuthGateway implements AuthGateway {
-  FakeAuthGateway({
-    this.session,
-    this.configured = true,
-    this.confirmEmail = true,
-    this.validCode = '123456',
-  });
+  FakeAuthGateway({this.session, this.configured = true});
 
   AuthSession? session;
   final bool configured;
 
-  /// Whether sign-up asks for email verification or signs the fake user in.
-  final bool confirmEmail;
-
-  /// Retained for older test cases that seed verification-code input.
-  final String validCode;
-
   int signUpCalls = 0;
-  int verifyCalls = 0;
-  int resendCalls = 0;
   String? lastSignUpEmail;
   String? lastSignUpPassword;
   final StreamController<AuthSession?> _changes =
@@ -76,34 +67,13 @@ class FakeAuthGateway implements AuthGateway {
   Future<AuthResult> signUp({
     required String email,
     required String password,
+    String? name,
   }) async {
     signUpCalls++;
     lastSignUpEmail = email;
     lastSignUpPassword = password;
-    if (confirmEmail) return const AuthResult(needsEmailVerification: true);
     emit(kTestSession);
     return const AuthResult();
-  }
-
-  @override
-  Future<AuthResult> checkEmailVerification({
-    String? email,
-    String? code,
-  }) async {
-    verifyCalls++;
-    if (code != null && code != validCode) {
-      return const AuthResult(
-        message: 'That code didn’t work. Check the email and try again.',
-      );
-    }
-    emit(kTestSession);
-    return const AuthResult();
-  }
-
-  @override
-  Future<AuthResult> resendEmailVerification({required String email}) async {
-    resendCalls++;
-    return const AuthResult(needsEmailVerification: true);
   }
 
   @override
@@ -114,7 +84,7 @@ class FakeAuthGateway implements AuthGateway {
       const AuthResult();
 
   @override
-  Future<AuthResult> deleteCurrentAccount() async {
+  Future<AuthResult> deleteCurrentAccount({String? password}) async {
     emit(null);
     return const AuthResult();
   }
@@ -239,7 +209,19 @@ List<Override> fakeOverrides({
     settingsRepositoryProvider.overrideWithValue(
       settings ?? FakeSettingsRepository(onboardingSeen: onboardingSeen),
     ),
+    reminderSchedulerProvider.overrideWithValue(_TestReminderScheduler()),
   ];
+}
+
+class _TestReminderScheduler extends ReminderScheduler {
+  @override
+  Future<void> sync(
+    ReminderSettings settings, {
+    FastingPreferences? fasting,
+  }) async {}
+
+  @override
+  Future<void> showGoalComplete(String goal) async {}
 }
 
 /// The real app (router, themes, shell) on fakes. Pump, then settle.

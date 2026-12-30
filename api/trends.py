@@ -136,6 +136,7 @@ class _ReportLike(Protocol):
     original_text: str | None
     report_date: date | None
     report_date_source: str | None
+    ocr_confidence: float | None
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,7 @@ class _Observation:
     at: datetime
     parsed: ParsedValue
     date_source: str
+    confidence: float | None = None
 
 
 @dataclass(frozen=True)
@@ -408,6 +410,32 @@ class _Trend:
     points_count: int
 
 
+def _reasoning_factors(
+    observations: list[_Observation], range_: _Range | None, unit: str | None
+) -> list[str]:
+    latest = observations[-1].parsed
+    value = f"{latest.raw_value} {unit or ''}".strip()
+    factors: list[str] = []
+    if range_ is not None and range_.high is not None and latest.value > range_.high:
+        bound = f"{range_.raw_high} {unit or ''}".strip()
+        delta = latest.value - range_.high
+        factors.append(f"Value {value} is {delta:g} {unit or ''} above the reference upper bound of {bound}.")
+    elif range_ is not None and range_.low is not None and latest.value < range_.low:
+        bound = f"{range_.raw_low} {unit or ''}".strip()
+        delta = range_.low - latest.value
+        factors.append(f"Value {value} is {delta:g} {unit or ''} below the reference lower bound of {bound}.")
+    if len(observations) > 1:
+        previous = observations[-2].parsed
+        delta = latest.value - previous.value
+        direction = "increased" if delta > 0 else "decreased" if delta < 0 else "stayed the same"
+        factors.append(
+            f"Compared with the previous report ({previous.raw_value} {unit or ''}), the value {direction} by {abs(delta):g} {unit or ''}.".strip()
+        )
+    if observations[-1].confidence is not None:
+        factors.append(f"Latest scan OCR confidence: {observations[-1].confidence:g}%.")
+    return factors
+
+
 def _build_trend(marker: str, observations: list[_Observation], sex: str | None, focus: bool) -> _Trend:
     range_ = _resolve_range(marker, observations, sex)
     unit = _resolve_unit(marker, observations, sex)
@@ -438,6 +466,13 @@ def _build_trend(marker: str, observations: list[_Observation], sex: str | None,
         "direction": _direction(values, _width(range_, values[-1])) if len(distinct_dates) >= 2 else None,
         "points": points,
         "alert": alert,
+        "reasoning_factors": _reasoning_factors(observations, range_, unit),
+        "data_provenance": {
+            "source": "Uploaded lab reports",
+            "report_ids": [observation.report_id for observation in observations],
+            "ocr_confidence": observations[-1].confidence,
+            "clinical_boundary": "Informational pattern summary; not a diagnosis or treatment recommendation.",
+        },
     }
     return _Trend(
         marker=marker,
@@ -542,6 +577,7 @@ def build_risk_trends(
                     effective_date(report),
                     parsed,
                     "report" if report_date_for(report) is not None else "upload",
+                    getattr(report, "ocr_confidence", None),
                 )
             )
 

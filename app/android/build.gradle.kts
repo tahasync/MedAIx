@@ -38,6 +38,13 @@ subprojects {
         androidExt.javaClass.methods
             .firstOrNull { it.name == "setCompileSdk" && it.parameterCount == 1 }
             ?.invoke(androidExt, appCompileSdk)
+        val appNdkVersion = appAndroid.javaClass.methods
+            .firstOrNull { it.name == "getNdkVersion" && it.parameterCount == 0 }
+            ?.invoke(appAndroid) as? String
+            ?: return@afterEvaluate
+        androidExt.javaClass.methods
+            .firstOrNull { it.name == "setNdkVersion" && it.parameterCount == 1 }
+            ?.invoke(androidExt, appNdkVersion)
     }
 }
 

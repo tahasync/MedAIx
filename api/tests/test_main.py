@@ -1035,6 +1035,39 @@ def test_simplify_report_refreshes_an_old_stored_rewrite() -> None:
         session.close()
 
 
+def test_simplify_report_includes_deterministic_xai_metadata() -> None:
+    session = SessionLocal()
+    try:
+        user = session.query(User).filter(User.supabase_uid == "test-user").one_or_none()
+        if user is None:
+            user = User(supabase_uid="test-user")
+            session.add(user)
+            session.flush()
+        report = Report(
+            user_id=user.id,
+            title="Blood test",
+            original_text="HbA1c 6.8 % (4.0-6.0)",
+            ocr_confidence=91.0,
+        )
+        session.add(report)
+        session.commit()
+        request = Request({
+            "type": "http", "method": "POST", "path": "/simplify-report",
+            "headers": [], "client": ("127.0.0.1", 12345), "scheme": "http",
+            "server": ("testserver", 80), "query_string": b"",
+        })
+        payload = main_module.simplify_report(
+            request, user, session, main_module.SimplifyReportInput(report_id=report.id)
+        )
+        assert payload["matched_terms"][0]["original_term"] == "HbA1c"
+        assert any("upper bound" in factor for factor in payload["reasoning_factors"])
+        assert payload["data_provenance"]["report_title"] == "Blood test"
+        assert payload["data_provenance"]["ocr_confidence"] == 91.0
+        assert "not a diagnosis" in payload["data_provenance"]["clinical_boundary"]
+    finally:
+        session.close()
+
+
 def test_report_list_recalculates_stale_ocr_parse_coverage() -> None:
     """Old parse counts no longer keep a false phone-number result."""
     session = SessionLocal()
@@ -1246,6 +1279,45 @@ def test_delete_account_removes_only_the_signed_in_users_rows(
         )
     finally:
         check.close()
+
+
+def test_delete_account_removes_neon_auth_rows_with_the_medai_x_user(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A recent Neon-authenticated delete removes both sides atomically."""
+    subject = f"neon-delete-{uuid4().hex}"
+    session = SessionLocal()
+    try:
+        session.execute(text('ATTACH DATABASE ":memory:" AS neon_auth'))
+        session.execute(text('CREATE TABLE neon_auth."user" (id TEXT PRIMARY KEY)'))
+        session.execute(text('CREATE TABLE neon_auth.session ("userId" TEXT)'))
+        session.execute(text('CREATE TABLE neon_auth.account ("userId" TEXT)'))
+        session.execute(text('CREATE TABLE neon_auth.verification (identifier TEXT)'))
+        for statement in (
+            'INSERT INTO neon_auth."user" VALUES (:subject)',
+            'INSERT INTO neon_auth.session VALUES (:subject)',
+            'INSERT INTO neon_auth.account VALUES (:subject)',
+            'INSERT INTO neon_auth.verification VALUES (:email)',
+        ):
+            session.execute(text(statement), {"subject": subject, "email": "neon-delete@example.com"})
+        user = User(supabase_uid=subject, auth_uid=subject, neon_uid=subject,
+                    email="neon-delete@example.com")
+        session.add(user)
+        session.commit()
+        monkeypatch.setattr(main_module, "is_neon_claims", lambda _claims: True)
+
+        result = main_module.delete_account(
+            user, session,
+            {"sub": subject, "email": "neon-delete@example.com", "iat": time.time()},
+        )
+
+        assert result == {"deleted": True}
+        assert session.query(User).filter(User.neon_uid == subject).count() == 0
+        for table in ("user", "session", "account", "verification"):
+            remaining = session.execute(text(f'SELECT COUNT(*) FROM neon_auth."{table}"')).scalar_one()
+            assert remaining == 0
+    finally:
+        session.close()
 
 
 def _dob(years_ago: int) -> str:
@@ -1602,6 +1674,7 @@ def test_add_missing_user_columns_upgrades_a_legacy_table(tmp_path) -> None:
     assert set(added) == {
         "auth_uid",
         "firebase_uid",
+        "neon_uid",
         "email",
         "date_of_birth",
         "sex_at_birth",

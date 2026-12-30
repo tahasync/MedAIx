@@ -160,11 +160,26 @@ class _WeekDayButton extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpace.xxs),
-                Text(
-                  _weekdayLabels[weekday - 1],
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: today ? color : context.colors.muted,
-                    fontWeight: today ? FontWeight.w700 : FontWeight.w500,
+                Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 34,
+                    minHeight: 24,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: today ? color : Colors.transparent,
+                    borderRadius: AppRadius.pill,
+                    border: today ? Border.all(color: color, width: 1.5) : null,
+                  ),
+                  child: Text(
+                    _weekdayLabels[weekday - 1],
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: today
+                          ? context.colors.onPrimary
+                          : context.colors.muted,
+                      fontWeight: today ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
                 ),
               ],

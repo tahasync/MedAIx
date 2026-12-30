@@ -39,11 +39,11 @@ except ImportError:  # PDF text and legacy image extraction remain available.
     fitz = None
 from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader
-from sqlalchemy import case, func
+from sqlalchemy import case, func, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from auth import get_current_user, require_recent_authentication
+from auth import get_current_user, is_neon_claims, require_recent_authentication
 from anemia_model import (
     AnemiaModelUnavailable,
     load_model as load_anemia_model,
@@ -85,8 +85,9 @@ from profiles import (
     profile_payload,
 )
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, model_validator
-from simplify import SimplifyResult, simplify_text
+from simplify import SimplifyResult, matched_term_details, simplify_text
 from trends import PARSER_VERSION, build_risk_trends, extract_report_date, summarise_report
+from trend_parsing import parse_lab_values
 
 logger = logging.getLogger(__name__)
 
@@ -834,9 +835,39 @@ def simplify_report(
         "simplified_text": result.simplified_text,
         "terms_simplified": result.terms_simplified,
         "sentence_count": result.sentence_count,
+        "matched_terms": matched_term_details(report.original_text),
+        "reasoning_factors": _report_reasoning_factors(report),
+        "data_provenance": {
+            "source": "Uploaded lab report",
+            "report_title": report.title or report.derived_title,
+            "report_date": report.report_date.isoformat() if report.report_date else None,
+            "date_source": report.report_date_source or "upload",
+            "ocr_confidence": report.ocr_confidence,
+            "clinical_boundary": "Informational explanation only; not a diagnosis or treatment recommendation.",
+        },
         "note": "Previously simplified." if was_simplified else result.note,
         **_report_status_fields(report),
     }
+
+
+def _report_reasoning_factors(report: Report) -> list[str]:
+    factors: list[str] = []
+    for parsed in parse_lab_values(report.original_text or ""):
+        value = f"{parsed.raw_value} {parsed.unit or ''}".strip()
+        if parsed.high is not None and parsed.value > parsed.high:
+            bound = f"{parsed.raw_high} {parsed.unit or ''}".strip()
+            delta = parsed.value - parsed.high
+            factors.append(f"{parsed.marker}: value {value} is {delta:g} {parsed.unit or ''} above the reference upper bound of {bound}.")
+        elif parsed.low is not None and parsed.value < parsed.low:
+            bound = f"{parsed.raw_low} {parsed.unit or ''}".strip()
+            delta = parsed.low - parsed.value
+            factors.append(f"{parsed.marker}: value {value} is {delta:g} {parsed.unit or ''} below the reference lower bound of {bound}.")
+    if not factors:
+        factors.append(f"{report.values_read or 0} readable values were extracted; {report.attention_count or 0} were flagged against available ranges.")
+    if report.ocr_confidence is not None:
+        factors.append(f"OCR confidence score: {report.ocr_confidence:g}%.")
+    factors.append("Printed reference ranges are used where available; a default range may be used otherwise.")
+    return factors
 
 
 @app.get("/reports")
@@ -1023,10 +1054,12 @@ def delete_account(
     db: DbSession,
     _recent_auth: Annotated[dict[str, object], Depends(require_recent_authentication)],
 ) -> dict[str, bool]:
-    """Delete this account's API data after recent reauthentication.
+    """Delete API data and the verified Neon identity after recent sign-in.
 
-    Firebase Auth deletion remains client-side so the app needs no Admin SDK
-    credentials. The endpoint only deletes rows belonging to the verified UID.
+    Google/Firebase identity deletion remains client-side. Neon Managed Auth
+    does not expose Better Auth's self-service delete-user endpoint, so the
+    same Neon transaction removes that subject's managed session, credentials,
+    verification rows, and identity after validating its fresh JWT.
     """
     db.query(Report).filter(Report.user_id == user.id).delete(
         synchronize_session=False
@@ -1040,6 +1073,30 @@ def delete_account(
     db.query(QRSession).filter(QRSession.user_id == user.id).delete(
         synchronize_session=False
     )
+    neon_subject = (
+        _recent_auth.get("sub")
+        if is_neon_claims(_recent_auth)
+        else user.neon_uid
+    )
+    if neon_subject is not None:
+        email = _recent_auth.get("email") or user.email
+        db.execute(
+            text('DELETE FROM neon_auth.session WHERE "userId" = :subject'),
+            {"subject": neon_subject},
+        )
+        db.execute(
+            text('DELETE FROM neon_auth.account WHERE "userId" = :subject'),
+            {"subject": neon_subject},
+        )
+        if isinstance(email, str):
+            db.execute(
+                text("DELETE FROM neon_auth.verification WHERE identifier = :email"),
+                {"email": email},
+            )
+        db.execute(
+            text('DELETE FROM neon_auth."user" WHERE id = :subject'),
+            {"subject": neon_subject},
+        )
     db.delete(user)
     db.commit()
     return {"deleted": True}
@@ -1099,6 +1156,16 @@ class ImportedStepsInput(BaseModel):
 
     steps: StrictInt = Field(ge=0, le=100_000)
     timezone_offset_minutes: StrictInt = Field(ge=-840, le=840)
+
+
+class ImportedSleepInput(BaseModel):
+    """One replaceable sleep total imported from Health Connect."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    minutes: StrictInt = Field(ge=0, le=1440)
+    source: str | None = Field(default=None, max_length=80)
+    timezone_offset_minutes: StrictInt = Field(default=0, ge=-840, le=840)
 
 
 _FLUID_RESTRICTION_TERMS = (
@@ -1459,13 +1526,99 @@ def replace_imported_steps(
     )
 
 
+@app.put("/wellness/imported-sleep/{day}")
+def replace_imported_sleep(
+    request: Request,
+    day: date,
+    payload: ImportedSleepInput,
+    user: CurrentUser,
+    db: DbSession,
+) -> dict[str, object]:
+    """Replace the caller's imported overnight sleep total for one day."""
+    _check_rate_limit(
+        request, user, scope="wellness-minute", capacity=60, period=60
+    )
+    today = utc_now().date()
+    if day > today + timedelta(days=1) or day < today - timedelta(days=90):
+        raise HTTPException(status_code=422, detail="Choose a valid wellness day.")
+
+    client_id = f"hc-sleep-{day.isoformat()}"
+    local_start = datetime.combine(day, time.min) - timedelta(
+        minutes=payload.timezone_offset_minutes
+    )
+    local_end = local_start + timedelta(days=1)
+    existing = (
+        db.query(WellnessLog)
+        .filter(
+            WellnessLog.user_id == user.id,
+            WellnessLog.client_id == client_id,
+        )
+        .one_or_none()
+    )
+    if existing is not None and existing.log_type != "sleep":
+        raise HTTPException(status_code=409, detail="Imported sleep could not be updated.")
+
+    if payload.minutes == 0:
+        if existing is not None:
+            db.delete(existing)
+            db.commit()
+    else:
+        current_total = int(
+            db.query(func.coalesce(func.sum(WellnessLog.value), 0))
+            .filter(
+                WellnessLog.user_id == user.id,
+                WellnessLog.log_type == "sleep",
+                WellnessLog.logged_at >= local_start,
+                WellnessLog.logged_at < local_end,
+            )
+            .scalar()
+        )
+        existing_value = (
+            existing.value
+            if existing is not None and local_start <= existing.logged_at < local_end
+            else 0
+        )
+        if current_total - existing_value + payload.minutes > 1440:
+            raise HTTPException(
+                status_code=422,
+                detail="That total would exceed the daily tracking limit.",
+            )
+        logged_at = local_start + timedelta(hours=12)
+        if existing is None:
+            db.add(
+                WellnessLog(
+                    user_id=user.id,
+                    log_type="sleep",
+                    value=payload.minutes,
+                    target=None,
+                    label=payload.source,
+                    note=None,
+                    client_id=client_id,
+                    logged_at=logged_at,
+                )
+            )
+        else:
+            existing.value = payload.minutes
+            existing.label = payload.source
+            existing.logged_at = logged_at
+        db.commit()
+
+    return _wellness_day(
+        db,
+        user,
+        day=day,
+        timezone_offset_minutes=payload.timezone_offset_minutes,
+    )
+
+
+@app.delete("/wellness/imported-health")
 @app.delete("/wellness/imported-steps")
 def delete_imported_steps(
     request: Request,
     user: CurrentUser,
     db: DbSession,
 ) -> dict[str, object]:
-    """Delete only the caller's replaceable Health Connect step entries."""
+    """Delete all caller-owned Health Connect imported wellness entries."""
     _check_rate_limit(
         request, user, scope="wellness-minute", capacity=60, period=60
     )
@@ -1473,7 +1626,7 @@ def delete_imported_steps(
         db.query(WellnessLog)
         .filter(
             WellnessLog.user_id == user.id,
-            WellnessLog.client_id.like("hc-steps-%"),
+            WellnessLog.client_id.like("hc-%"),
         )
         .delete(synchronize_session=False)
     )

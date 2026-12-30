@@ -638,6 +638,7 @@ void main() {
     test('gradients stay in the shimmer and clay surface files', () {
       for (final File f in files) {
         if (rel(f).endsWith('core/widgets/feedback_loading.dart') ||
+            rel(f).endsWith('core/router.dart') ||
             rel(f).endsWith('theme/clay_surface.dart')) {
           continue;
         }

@@ -22,6 +22,7 @@ class AppChip extends StatelessWidget {
     this.minHeight,
     this.tapHaptic = false,
     this.compact = false,
+    this.dense = false,
     this.maxLines = 1,
   });
 
@@ -42,6 +43,9 @@ class AppChip extends StatelessWidget {
   final double? minHeight;
   final bool tapHaptic;
   final bool compact;
+
+  /// Allows compact equal-width dashboard chips to fit inside narrow tiles.
+  final bool dense;
   final int maxLines;
 
   @override
@@ -114,9 +118,9 @@ class AppChip extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap == null ? null : activate,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: AppSize.button),
+            constraints: BoxConstraints(minWidth: dense ? 0 : AppSize.button),
             child: SizedBox(
-              height: AppSize.button,
+              height: dense ? AppSize.buttonSmall : AppSize.button,
               child: expand
                   ? SizedBox(width: double.infinity, child: surface)
                   : Center(widthFactor: 1, child: surface),

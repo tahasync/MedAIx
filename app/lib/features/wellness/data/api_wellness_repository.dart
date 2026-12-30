@@ -75,6 +75,7 @@ class ApiWellnessRepository implements WellnessRepository {
     required this.userId,
     WellnessLocalStore? localStore,
     this.fastingStore,
+    this.deferNetwork = false,
     DateTime Function()? clock,
   }) : _localStore = localStore ?? SharedPreferencesWellnessStore(),
        _clock = clock ?? DateTime.now;
@@ -83,6 +84,7 @@ class ApiWellnessRepository implements WellnessRepository {
   final String userId;
   final WellnessLocalStore _localStore;
   final FastingStore? fastingStore;
+  final bool deferNetwork;
   final DateTime Function() _clock;
   int _idCounter = 0;
   String? _lastEntryClientId;
@@ -91,6 +93,15 @@ class ApiWellnessRepository implements WellnessRepository {
   bool _lastEntrySynced = false;
   FastingBucket? _lastWaterBucket;
   int _lastWaterAmount = 0;
+
+  /// Returns the local day and pending outbox overlay without an HTTP request.
+  Future<WellnessDay> cachedToday() async {
+    final DateTime now = _clock();
+    final String date = _formatDay(now);
+    final WellnessDay base =
+        await _localStore.readDay(userId, date) ?? _emptyDay(date);
+    return _withPending(base, date, isOffline: true);
+  }
 
   @override
   Future<WellnessDay> today() async {
@@ -234,6 +245,8 @@ class ApiWellnessRepository implements WellnessRepository {
       date,
       isOffline: true,
     );
+
+    if (deferNetwork) return optimistic;
 
     try {
       final WellnessDay saved = WellnessDay.fromJson(

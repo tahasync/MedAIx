@@ -8,6 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../../data/repositories.dart';
 import '../data/settings_repository.dart';
+import '../data/reminder_scheduler.dart';
+
+final reminderSchedulerProvider = Provider<ReminderScheduler>(
+  (ref) => ReminderScheduler(),
+);
 
 /// System / Light / Dark, user-selectable in More. Starts on System and
 /// restores the saved choice as soon as the repository answers.
@@ -46,6 +51,7 @@ class RemindersController extends AsyncNotifier<ReminderSettings> {
   Future<void> save(ReminderSettings next) async {
     state = AsyncData(next);
     await ref.read(settingsRepositoryProvider).saveReminders(next);
+    await ref.read(reminderSchedulerProvider).sync(next);
   }
 }
 

@@ -107,6 +107,7 @@ class FakeReportsRepository implements ReportsRepository {
           value: '6.4 %',
           status: ValueStatus.warn,
           statusText: 'High',
+          rangeLabel: 'Normal range 4.0 - 6.0 %',
           explanation:
               'Average blood sugar over 3 months. Above 6.0 is prediabetic '
               'range.',
@@ -116,6 +117,7 @@ class FakeReportsRepository implements ReportsRepository {
           value: '118 mg/dL',
           status: ValueStatus.warn,
           statusText: 'Slightly high',
+          rangeLabel: 'Normal range 70 - 100 mg/dL',
           explanation: 'Sugar after fasting. Normal is under 100.',
         ),
         ReportValue(
@@ -123,6 +125,7 @@ class FakeReportsRepository implements ReportsRepository {
           value: '0.9 mg/dL',
           status: ValueStatus.ok,
           statusText: 'Normal',
+          rangeLabel: 'Normal range 0.6 - 1.2 mg/dL',
           explanation: 'Shows how well your kidneys filter.',
         ),
         ReportValue(
@@ -130,6 +133,7 @@ class FakeReportsRepository implements ReportsRepository {
           value: '92 mg/dL',
           status: ValueStatus.ok,
           statusText: 'Normal',
+          rangeLabel: 'Normal range below 100 mg/dL',
           explanation: 'The “bad” cholesterol. Lower is better.',
         ),
       ],

@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/features.dart';
 import '../data/health_connect_repository.dart';
+import '../data/wellness_widget_service.dart';
+import '../../auth/providers/auth_providers.dart';
 import '../providers/health_connect_providers.dart';
 import '../providers/wellness_providers.dart';
 
@@ -53,7 +55,23 @@ class _HealthConnectForegroundSyncState
       HealthConnectRepository.minimumSyncInterval,
       (_) => unawaited(_syncIfEnabled()),
     );
+    unawaited(_syncScheduleIfGranted());
     unawaited(_syncIfEnabled());
+  }
+
+  Future<void> _syncScheduleIfGranted() async {
+    try {
+      final HealthConnectRepository repository = ref.read(
+        healthConnectRepositoryProvider,
+      );
+      final bool connected =
+          await repository.status() == HealthConnectStatus.connected;
+      final bool allowed =
+          connected && await repository.hasBackgroundReadPermission();
+      await WellnessWidgetService.scheduleHealthSync(allowed);
+    } on Object {
+      // The foreground sync remains available if scheduling is unavailable.
+    }
   }
 
   Future<void> _syncIfEnabled() async {
@@ -63,6 +81,10 @@ class _HealthConnectForegroundSyncState
           .read(healthConnectRepositoryProvider)
           .syncIfDue();
       if (changed && mounted) {
+        final String? userId = ref.read(authControllerProvider)?.userId;
+        if (userId != null) {
+          ref.invalidate(healthConnectSourceLabelProvider(userId));
+        }
         ref.invalidate(wellnessProvider);
         ref.invalidate(wellnessWeekProvider);
       }

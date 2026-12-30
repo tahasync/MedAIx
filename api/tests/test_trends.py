@@ -31,6 +31,7 @@ def _report(report_id: int, month: int, text: str) -> SimpleNamespace:
         original_text=text,
         report_date=None,
         report_date_source=None,
+        ocr_confidence=98.0,
     )
 
 
@@ -48,6 +49,18 @@ def _series(marker_line: str, *values: str) -> list[SimpleNamespace]:
 
 def _trend(result: dict, marker: str) -> dict:
     return next(trend for trend in result["trends"] if trend["marker"] == marker)
+
+
+def test_trend_payload_has_deterministic_reasoning_and_provenance() -> None:
+    reports = [
+        _report(1, 1, "HbA1c 5.9 % 4.0-6.0"),
+        _report(2, 2, "HbA1c 6.8 % 4.0-6.0"),
+    ]
+    payload = _trend(build_risk_trends(_user(), reports), "HbA1c")
+    assert payload["reasoning_factors"]
+    assert "Latest scan OCR confidence: 98%." in payload["reasoning_factors"]
+    assert payload["data_provenance"]["report_ids"] == [1, 2]
+    assert "not a diagnosis" in payload["data_provenance"]["clinical_boundary"]
 
 
 # ---- parser ----------------------------------------------------------------

@@ -7,6 +7,7 @@ import 'package:tahasync_medaix/data/api/api_client.dart';
 import 'package:tahasync_medaix/features/wellness/data/api_wellness_repository.dart';
 import 'package:tahasync_medaix/features/wellness/data/fasting_store.dart';
 import 'package:tahasync_medaix/features/wellness/data/wellness_repository.dart';
+import 'package:tahasync_medaix/features/wellness/data/wellness_widget_service.dart';
 
 void main() {
   group('ApiWellnessRepository', () {
@@ -31,6 +32,67 @@ void main() {
       expect(result.isOffline, isFalse);
       expect((await store.readDay('user-1', '2026-10-26'))?.waterMl, 500);
     });
+
+    test('widget snapshot serializes the live wellness fields', () {
+      final Map<String, Object> snapshot = wellnessWidgetSnapshot(
+        WellnessDay(
+          waterMl: 750,
+          waterGoalMl: 2000,
+          steps: 4200,
+          stepGoal: 6000,
+          exerciseLabel: 'Walk',
+          exerciseMinutes: 20,
+          sleepMinutes: 435,
+          stepGoalNote: '',
+        ),
+        sourceLabel: 'Watch · Garmin Connect',
+      );
+
+      expect(snapshot, <String, Object>{
+        'waterMl': 750,
+        'waterGoalMl': 2000,
+        'steps': 4200,
+        'stepsGoal': 6000,
+        'sleepMinutes': 435,
+        'sleepGoalMinutes': 480,
+        'exerciseMinutes': 20,
+        'exerciseGoalMinutes': 30,
+        'habitScore': 63,
+        'lastSyncedLabel': 'Watch · Garmin Connect',
+      });
+    });
+
+    test(
+      'headless widget actions apply offline through the wellness outbox',
+      () async {
+        int requests = 0;
+        final ApiWellnessRepository repository = ApiWellnessRepository(
+          ApiClient(
+            baseUrl: 'https://example.test',
+            client: MockClient((_) async {
+              requests++;
+              return _unavailable();
+            }),
+          ),
+          userId: 'user-1',
+          localStore: store,
+          deferNetwork: true,
+          clock: () => now,
+        );
+
+        await applyWellnessWidgetAction('water250', repository);
+        await applyWellnessWidgetAction('water500', repository);
+        await applyWellnessWidgetAction('walk10', repository);
+        final WellnessDay result = await repository.cachedToday();
+
+        expect(requests, 0);
+        expect(result.waterMl, 750);
+        expect(result.exerciseLabel, 'Walk');
+        expect(result.exerciseMinutes, 10);
+        expect(result.pendingSyncCount, 3);
+        expect(result.isOffline, isTrue);
+      },
+    );
 
     test('posts check-in privately and parses the returned day', () async {
       Map<String, dynamic>? submitted;

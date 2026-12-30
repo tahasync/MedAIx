@@ -15,10 +15,9 @@ import '../../../core/widgets/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../data/auth_gateway.dart';
 import '../providers/auth_providers.dart';
-import '../providers/sign_up_providers.dart';
 import 'create_account_form.dart';
 
-enum _Pending { none, email, google, resend }
+enum _Pending { none, email, google }
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -35,10 +34,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   bool _creatingAccount = false;
   bool _hidePassword = true;
   bool _validateLive = false;
-  bool _verificationRequired = false;
   _Pending _pending = _Pending.none;
   String? _error;
-  String? _verificationInfo;
 
   bool get _busy => _pending != _Pending.none;
 
@@ -60,8 +57,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     return null;
   }
 
-  /// Existing accounts may predate the 8-character rule, so sign-in only
-  /// checks Firebase's minimum.
+  /// Existing accounts may predate the sign-up password rule.
   String? _validatePassword(String? raw) {
     if ((raw ?? '').length < 6) {
       return 'Use at least 6 characters for your password.';
@@ -73,7 +69,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     setState(() {
       _validateLive = true;
       _error = null;
-      _verificationInfo = null;
     });
     if (!(_form.currentState?.validate() ?? false)) return;
 
@@ -87,32 +82,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
     setState(() {
       _pending = _Pending.none;
-      _verificationRequired = result.needsEmailVerification;
       if (result.message != null) {
         _error = '${result.message} Nothing has changed on your account.';
-      }
-    });
-  }
-
-  Future<void> _resendVerification() async {
-    setState(() {
-      _pending = _Pending.resend;
-      _error = null;
-      _verificationInfo = null;
-    });
-    final AuthResult result = await ref
-        .read(authGatewayProvider)
-        .resendEmailVerification(email: _email.text.trim());
-    if (!mounted) return;
-    setState(() {
-      _pending = _Pending.none;
-      if (result.message != null) {
-        _error = '${result.message} Nothing has changed on your account.';
-      } else {
-        _verificationRequired = true;
-        _verificationInfo =
-            'A fresh verification link was sent. Open the newest email, '
-            'tap its link, then return here and sign in.';
       }
     });
   }
@@ -138,8 +109,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     setState(() {
       _creatingAccount = !_creatingAccount;
       _error = null;
-      _verificationInfo = null;
-      _verificationRequired = false;
       _validateLive = false;
       _form.currentState?.reset();
     });
@@ -150,19 +119,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final c = context.colors;
     final TextTheme text = Theme.of(context).textTheme;
     final bool configured = ref.watch(authGatewayProvider).isConfigured;
-    final bool emailVerificationStep =
-        _creatingAccount &&
-        ref.watch(signUpProvider.select((s) => s.stage)) ==
-            SignUpStage.verifyEmail;
-
-    final String title = emailVerificationStep
-        ? 'Verify your email'
-        : _creatingAccount
+    final String title = _creatingAccount
         ? 'Create your account'
         : 'Welcome back';
-    final String subtitle = emailVerificationStep
-        ? 'One more step and your account is ready.'
-        : _creatingAccount
+    final String subtitle = _creatingAccount
         ? 'Step 1 of 3 · Takes about 90 seconds.'
         : 'Sign in to see your reports in plain language.';
 
@@ -186,32 +146,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             CreateAccountForm(onSignInInstead: _toggleMode)
           else ...[
             _signInCard(),
-            if (_verificationRequired) ...[
-              const SizedBox(height: AppSpace.md),
-              Text(
-                'This account’s email is not verified yet. Open the newest '
-                'verification email, tap its link, then sign in again. If the '
-                'link says it has expired, send a fresh one below.',
-                style: text.bodyMedium?.copyWith(color: c.muted),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              LinkButton(
-                label: _pending == _Pending.resend
-                    ? 'Sending verification link…'
-                    : 'Resend verification link',
-                onPressed: _busy ? null : _resendVerification,
-              ),
-              if (_verificationInfo != null) ...[
-                const SizedBox(height: AppSpace.xs),
-                Semantics(
-                  liveRegion: true,
-                  child: StatusLabel(
-                    status: ValueStatus.ok,
-                    text: _verificationInfo!,
-                  ),
-                ),
-              ],
-            ],
             if (_error != null) ...[
               const SizedBox(height: AppSpace.lg),
               _InlineError(message: _error!),
@@ -346,9 +280,8 @@ class _NotConfiguredCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.sm),
           Text(
-            'Configure Firebase for this Android app with '
-            'flutterfire configure, then restart. Nothing on your account is '
-            'affected.',
+            'Configure Neon Managed Auth for email sign-in and Firebase for '
+            'Google Sign-In, then restart. Nothing on your account is affected.',
             style: text.bodySmall?.copyWith(color: c.muted),
           ),
         ],

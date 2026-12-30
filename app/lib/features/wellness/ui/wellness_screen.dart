@@ -4,17 +4,21 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../../auth/data/session_errors.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../settings/providers/settings_providers.dart';
 import '../../home/providers/home_providers.dart';
 import '../data/fasting_store.dart';
 import '../data/wellness_constants.dart';
 import '../data/wellness_goal_celebration_store.dart';
 import '../data/wellness_repository.dart';
+import '../data/wellness_widget_service.dart';
+import '../providers/health_connect_providers.dart';
 import '../providers/wellness_providers.dart';
 import 'wellness_content.dart';
 import 'wellness_log_sheets.dart';
@@ -28,8 +32,26 @@ class WellnessScreen extends ConsumerStatefulWidget {
   ConsumerState<WellnessScreen> createState() => _WellnessScreenState();
 }
 
-class _WellnessScreenState extends ConsumerState<WellnessScreen> {
+class _WellnessScreenState extends ConsumerState<WellnessScreen>
+    with WidgetsBindingObserver {
   final Set<String> _scheduledCelebrations = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_refresh());
+  }
 
   Future<void> _addWater(int millilitres) async {
     final bool? ok = await ref
@@ -142,7 +164,13 @@ class _WellnessScreenState extends ConsumerState<WellnessScreen> {
   }
 
   Future<void> _setFastingDay(String userId, String day, bool enabled) async {
-    await ref.read(fastingStoreProvider(userId)).setFasting(day, enabled);
+    final store = ref.read(fastingStoreProvider(userId));
+    await store.setFasting(day, enabled);
+    final preferences = await store.readPreferences();
+    final reminders = await ref.read(remindersProvider.future);
+    await ref
+        .read(reminderSchedulerProvider)
+        .sync(reminders, fasting: enabled ? preferences : null);
     ref.invalidate(fastingDayProvider((userId, day)));
     ref.invalidate(fastingTodayProvider((userId, day)));
     ref.invalidate(fastingWeekProvider);
@@ -196,8 +224,9 @@ class _WellnessScreenState extends ConsumerState<WellnessScreen> {
           .read(wellnessGoalCelebrationStoreProvider)
           .markNewlyReached(userId: userId, day: date, reached: reached);
       if (!mounted) return;
-      for (final String _ in newlyReached) {
+      for (final String goal in newlyReached) {
         ref.read(appHapticsProvider).success();
+        unawaited(ref.read(reminderSchedulerProvider).showGoalComplete(goal));
       }
     } on Object {
       // Celebration storage must never prevent the daily log from rendering.
@@ -206,11 +235,20 @@ class _WellnessScreenState extends ConsumerState<WellnessScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final String? activeUserId = ref.watch(authControllerProvider)?.userId;
+    final String? healthSourceLabel = activeUserId == null
+        ? null
+        : ref.watch(healthConnectSourceLabelProvider(activeUserId)).valueOrNull;
     ref.listen(wellnessProvider, (_, next) {
       final WellnessDay? day = next.valueOrNull;
       ref.read(appBannerProvider.notifier)
         ..setOutboxOffline(day?.isOffline == true)
         ..setOutboxSyncing((day?.pendingSyncCount ?? 0) > 0);
+      if (day != null) {
+        unawaited(
+          WellnessWidgetService.refresh(day, sourceLabel: healthSourceLabel),
+        );
+      }
     });
     final AsyncValue<WellnessDay> day = ref.watch(wellnessProvider);
     final AsyncValue<List<WellnessDay>> week = ref.watch(wellnessWeekProvider);
@@ -297,6 +335,7 @@ class _WellnessScreenState extends ConsumerState<WellnessScreen> {
               fastingAvailable: fastingAvailable,
               fastingDates: fastingDates,
               fastingWaterBuckets: fastingWaterBuckets,
+              healthSourceLabel: healthSourceLabel,
               onFastingChanged: userId == null
                   ? null
                   : (value) => _setFastingDay(userId, todayKey, value),

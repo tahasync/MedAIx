@@ -10,7 +10,10 @@ import 'package:tahasync_medaix/features/profile/ui/profile_screen.dart';
 import 'package:tahasync_medaix/features/reports/data/reports_repository.dart';
 import 'package:tahasync_medaix/features/reports/providers/reports_providers.dart';
 import 'package:tahasync_medaix/features/settings/providers/settings_providers.dart';
+import 'package:tahasync_medaix/features/settings/data/reminder_scheduler.dart';
+import 'package:tahasync_medaix/features/settings/data/settings_repository.dart';
 import 'package:tahasync_medaix/features/settings/ui/reminders_screen.dart';
+import 'package:tahasync_medaix/features/wellness/data/fasting_store.dart';
 import 'package:tahasync_medaix/features/settings/ui/settings_screen.dart';
 import 'package:tahasync_medaix/features/wellness/ui/health_connect_settings_card.dart';
 
@@ -54,6 +57,32 @@ ProviderContainer _container(WidgetTester tester, Type screen) =>
     ProviderScope.containerOf(tester.element(find.byType(screen)));
 
 void main() {
+  test('hydration reminders pause and reschedule outside fasting hours', () {
+    const settings = ReminderSettings(water: true, waterIntervalHours: 2);
+    const fasting = FastingPreferences(
+      enabled: true,
+      startMinutes: 5 * 60,
+      endMinutes: 18 * 60,
+    );
+    expect(hydrationReminderMinutes(settings, fasting: fasting), <int>[
+      270,
+      1110,
+    ]);
+    expect(hydrationReminderMinutes(settings), <int>[
+      540,
+      660,
+      780,
+      900,
+      1020,
+      1140,
+      1260,
+    ]);
+    expect(
+      hydrationReminderMinutes(const ReminderSettings(water: false)),
+      isEmpty,
+    );
+  });
+
   group('Settings', () {
     testWidgets('groups and rows render', (tester) async {
       await usePhone(tester);
@@ -61,13 +90,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SettingsScreen), findsOneWidget);
-      expect(find.byType(HealthConnectSettingsCard), findsNothing);
+      expect(find.byType(HealthConnectSettingsCard), findsOneWidget);
       for (final label in const [
         'Preferences',
         'Records',
         'Account',
         'Help and support',
-        'Reminders',
+        'Reminders & notifications',
         'Dark appearance',
         'Follow system theme',
         'Share with doctor',
@@ -123,14 +152,22 @@ void main() {
       }
     });
 
-    testWidgets('Dark appearance switch flips the theme mode', (tester) async {
+    testWidgets('Dark appearance is disabled while following system', (
+      tester,
+    ) async {
       await usePhone(tester);
       await tester.pumpWidget(testAppAt('/settings'));
       await tester.pumpAndSettle();
 
       final ProviderContainer container = _container(tester, SettingsScreen);
       expect(container.read(themeModeProvider), ThemeMode.system);
+      expect(
+        tester.widget<AppSwitch>(_switch('Dark appearance')).onChanged,
+        isNull,
+      );
 
+      await tester.tap(_switch('Follow system theme'));
+      await tester.pumpAndSettle();
       await tester.tap(_switch('Dark appearance'));
       await tester.pumpAndSettle();
       expect(container.read(themeModeProvider), ThemeMode.dark);

@@ -20,6 +20,7 @@ import '../../reports/data/reports_repository.dart';
 import '../../reports/data/severity.dart';
 import '../../reports/providers/reports_providers.dart';
 import '../../reports/providers/trends_providers.dart';
+import '../../reports/ui/explainability_card.dart';
 import '../../wellness/data/fasting_store.dart';
 import '../../wellness/data/wellness_repository.dart';
 import '../data/insights_repository.dart';
@@ -331,6 +332,11 @@ class _HomeInsightContent extends StatelessWidget {
         ],
       );
     }
+    final MarkerTrend? sourceTrend = overview.byMarker(insight.marker);
+    final TrendPoint? latestPoint =
+        sourceTrend?.series.points.isNotEmpty == true
+        ? sourceTrend!.series.points.last
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -342,6 +348,18 @@ class _HomeInsightContent extends StatelessWidget {
           style: Theme.of(
             context,
           ).textTheme.bodyMedium?.copyWith(color: context.colors.muted),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        ExplainabilityCard(
+          reason:
+              sourceTrend?.series.reasoningFactors.join(' ') ?? insight.body,
+          provenance:
+              sourceTrend?.series.provenance ??
+              'Your uploaded lab reports · ${overview.reportsCount} reports compared',
+          confidence: sourceTrend?.series.ocrConfidence,
+          triggeringValue: latestPoint == null
+              ? null
+              : '${latestPoint.value} ${sourceTrend!.unit}',
         ),
         const SizedBox(height: AppSpace.sm),
         LinkButton(
