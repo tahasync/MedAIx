@@ -1,6 +1,6 @@
 [project]
 name = "medaix-api"
-version = "0.1.7"
+version = "0.2.6"
 description = "MedAIx API — clinical decision-support backend (FastAPI)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

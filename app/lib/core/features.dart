@@ -6,20 +6,16 @@
 /// (no tab, no tile, no settings row) and its routes bounce to Home, so a
 /// build only ever shows what has been delivered.
 ///
-/// Build the current sprint (the default), or everything for a demo:
-///
-/// ```powershell
-/// flutter run                                   # kBuildSprint = 6
-/// flutter run --dart-define=MEDAIX_SPRINT=13    # every screen
-/// ```
+/// Debug and release builds share the locked Sprint 7 scope.
 ///
 /// Screens read [featuresProvider]; tests override it to open gated screens.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The sprint this build is for. Bump it when a sprint's backend lands.
-const int kBuildSprint = int.fromEnvironment('MEDAIX_SPRINT', defaultValue: 6);
+/// Sprint 7 hardens the delivered Sprints 1–6. Advance only by changing this
+/// constant when the next sprint's scope is approved.
+const int kBuildSprint = 7;
 
 /// Health Connect is enabled in app builds so people can connect their data.
 const bool _healthConnectBuildEnabled = bool.fromEnvironment(

@@ -158,13 +158,6 @@ class _HealthConnectSettingsCardState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Import steps, sleep and workouts from Health Connect. '
-                'Connect a Galaxy Watch, Pixel Watch, Fitbit or Garmin through '
-                'Health Connect. Background sync runs when Health Connect allows it.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: AppSpace.md),
               ListRows(
                 rows: [
                   ListRow(
@@ -189,6 +182,20 @@ class _HealthConnectSettingsCardState
                   ListRow(
                     title: 'Delete imported Health Connect data',
                     onTap: _working ? null : _deleteImportedHealth,
+                  ),
+                ],
+              ),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text('How Health Connect sync works'),
+                children: [
+                  Text(
+                    'Import steps, sleep and workouts from Health Connect. '
+                    'Connect a Galaxy Watch, Pixel Watch, Fitbit or Garmin through '
+                    'Health Connect. Background sync runs when Health Connect allows it.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.colors.muted,
+                    ),
                   ),
                 ],
               ),

@@ -1,23 +1,27 @@
 # MedAIx
 
 MedAIx helps patients review photographed lab reports, understand extracted
-values and track daily wellness. The Sprint 6 build includes report upload and
+values and track daily wellness. The Sprint 7 build includes report upload and
 OCR, glossary-based explanations, account profiles, numeric trends, and wellness
 logging.
 
-Version 0.2.5 refreshes Android wellness widgets and launcher icons, improves
-report gauges and explanations, and polishes wellness, settings and navigation.
-Optional Health Connect sync includes sleep and workouts. Widget actions can be
-queued while offline and synced later.
-Later roadmap features such as medicine scanning, doctor matching and QR sharing
-remain outside the Sprint 6 release.
+Version 0.2.6 improves account creation, report recovery, trend legends,
+Wellness actions, Health Connect settings and Android widgets. Optional Health
+Connect sync includes sleep and workouts. Widget actions can be queued offline.
 
-> **Next milestone: Sprint 7 (Wk 13–14) — Buffer and Hardening.** Sprints 1–6 are complete; see
-> [`docs/roadmap.md`](docs/roadmap.md) for team ownership, completed work and remaining sprints.
+Later roadmap features such as medicine scanning, doctor matching and QR sharing
+remain outside the Sprint 7 release.
+
+> **Completed milestone: Sprint 7 (Wk 13–14) — Buffer and Hardening.**
+> Advisor and physical-device sign-offs are tracked for Sprint 8.
+> **Next milestone: Sprint 8 (Wk 15–16) — Semester 1 Documentation and Defense.**
+> See [the roadmap](docs/roadmap.md) for ownership and acceptance work.
 >
-> **Android version:** `0.2.5+16` — release tag `v0.2.5`.
-> See [`release-notes/v0.2.5.md`](release-notes/v0.2.5.md) and
+> **Android version:** `0.2.6+17` — release tag `v0.2.6`.
+> See [`release-notes/v0.2.6.md`](release-notes/v0.2.6.md) and
 > [`CHANGELOG.md`](CHANGELOG.md).
+> Sprint 7 evidence is in the [QA report](docs/sprint-7-qa-hardening-report.md)
+> and [UI/UX audit](docs/ui-ux-audit.md).
 
 ## Live
 
@@ -35,7 +39,7 @@ public production endpoint does not disclose it.
 
 | Layer | Choice |
 |---|---|
-| Frontend | Flutter + Riverpod |
+| Frontend | Flutter + Riverpod, `MEDAIX_SPRINT=6` feature scope |
 | Backend | FastAPI + SQLAlchemy |
 | NLP simplification | SciSpaCy `en_core_sci_sm` biomedical pipeline + reviewed glossary, preserving report values |
 | Auth | Neon Managed Better Auth (email/password) and Firebase Auth (Google); API verifies both JWT issuers |
@@ -59,7 +63,7 @@ Zero paid infrastructure.
 └── .github/workflows/
     ├── api-deploy.yml   on API changes or v* tags — tests, Render deploy, then health check
     ├── app-build.yml    on app/** on main or v* tags — tests and signs APKs; tags publish releases
-    ├── app-build-sprint.yml — validates app/** and builds the Sprint 6 debug APK artifact
+    ├── app-build-sprint.yml — validates app/** and builds the Sprint 7 debug APK artifact
     └── keep-alive.yml   cron */10  — keeps the free instance awake
 ```
 
@@ -94,8 +98,7 @@ cd api
 - Tests: `uv run pytest -v` (set `UV_CACHE_DIR` as above if the default cache
   is not writable)
 
-Endpoints other than `/health` require `Authorization: Bearer <Firebase ID
-token>`. Set the required `FIREBASE_PROJECT_ID` on the API.
+Account access uses Neon Managed Better Auth for email/password and Firebase Authentication for Google sign-in. See the [API guide](api/README.md) for configuration.
 
 | Route | Sprint | Purpose |
 |---|---|---|
@@ -121,7 +124,7 @@ Requires Flutter.
 ```bash
 cd app
 flutter pub get
-flutter run --dart-define=MEDAIX_SPRINT=6
+flutter run --dart-define=API_BASE_URL=https://medaix.onrender.com
 ```
 
 On Windows, `emulator.bat` starts the `Medium_Phone_API_37.0` AVD with host GPU

@@ -82,7 +82,7 @@ void main() {
       expect(find.text('Upload report'), findsOneWidget);
       expect(find.text('Scan a report'), findsOneWidget);
       expect(find.text('Choose from gallery or files'), findsOneWidget);
-      expect(find.text('OCR reads English text'), findsOneWidget);
+      expect(find.text('Text recognition supports English'), findsOneWidget);
       expect(find.text('Urdu'), findsNothing);
       expect(find.text('Roman Urdu'), findsNothing);
       expect(

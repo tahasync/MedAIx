@@ -52,7 +52,7 @@ class ExplainabilityCard extends StatelessWidget {
           child: Chip(label: Text('Scan confidence ${confidence!.round()}%')),
         ),
       ],
-      if (matchedTerms.isNotEmpty || _standardGlossary.isNotEmpty) ...[
+      if (_glossary.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
         const Align(
           alignment: Alignment.centerLeft,
@@ -86,27 +86,25 @@ class ExplainabilityCard extends StatelessWidget {
   );
 
   List<Map<String, String>> get _glossary {
-    const List<Map<String, String>> defaults = <Map<String, String>>[
-      <String, String>{'original_term': 'HB', 'plain_language': 'Hemoglobin'},
-      <String, String>{'original_term': 'HCT', 'plain_language': 'Hematocrit'},
-      <String, String>{
-        'original_term': 'MCV',
-        'plain_language': 'Mean Corpuscular Volume',
-      },
-    ];
-    final Map<String, Map<String, String>> terms =
-        <String, Map<String, String>>{
-          for (final term in defaults) term['original_term']!: term,
-          for (final term in matchedTerms)
-            if (term['original_term'] != null) term['original_term']!: term,
-        };
+    final Map<String, Map<String, String>> terms = {};
+    for (final term in matchedTerms) {
+      final String? original = term['original_term'];
+      if (original == null || original.isEmpty) continue;
+      final String key = original.toUpperCase();
+      terms[key] = <String, String>{
+        ...term,
+        if (_abbreviations.containsKey(key))
+          'plain_language': _abbreviations[key]!,
+      };
+    }
     return terms.values.take(6).toList();
   }
 
-  static const List<Map<String, String>> _standardGlossary =
-      <Map<String, String>>[
-        <String, String>{'original_term': 'HB', 'plain_language': 'Hemoglobin'},
-      ];
+  static const Map<String, String> _abbreviations = <String, String>{
+    'HB': 'Hemoglobin',
+    'HCT': 'Hematocrit',
+    'MCV': 'Mean Corpuscular Volume',
+  };
 }
 
 /// Status-based range visualization keeps the printed numeric text intact.

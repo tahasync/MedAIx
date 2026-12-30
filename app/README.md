@@ -1,6 +1,7 @@
 # MedAIx — Flutter client
 
-The Flutter client for MedAIx. The current integration baseline is Sprint 6.
+The Flutter client for MedAIx. The current integration baseline is Sprint 7.
+Version `0.2.6+17` completes Sprint 7 hardening. Debug and release builds are locked to the delivered Sprint 1–6 functionality with `MEDAIX_SPRINT=6`. Sprint 8 focuses on Semester 1 documentation and defense.
 
 **Ownership:** Muhammad Taha Naeem leads Flutter frontend delivery. Suleman
 Ahmad owns backend/API work and Scrum ceremonies. Adil Hayat Khan owns QA,
@@ -59,11 +60,17 @@ host GPU by default; set `MEDAIX_AVD_NAME` to choose another installed AVD. `api
 the API in a separate shell. The emulator can reach the host API at
 `http://10.0.2.2:8000`.
 
+Start `api.bat` in one terminal, then run `emulator.bat` in another. The
+emulator script builds the debug APK with the selected API port and checks
+the local health endpoint. For another port, use `api.bat --port 8001`
+and `emulator.bat --api-port 8001`. Both scripts also accept the
+`MEDAIX_API_PORT` environment variable. Use `emulator.bat --no-build` to
+reuse an APK built with the same API address.
+
 Or at production:
 
 ```bash
-flutter run --dart-define=API_BASE_URL=https://medaix.onrender.com \
-  --dart-define=MEDAIX_SPRINT=6
+flutter run --dart-define=API_BASE_URL=https://medaix.onrender.com
 ```
 
 `API_BASE_URL` defaults to `http://10.0.2.2:8000` on Android emulators and to
@@ -78,7 +85,7 @@ pointing at localhost.
 | Flag | Default | Purpose |
 | --- | --- | --- |
 | `API_BASE_URL` | Android emulator: `http://10.0.2.2:8000`; web/desktop: `http://localhost:8000` | API root |
-| `MEDAIX_SPRINT` | `6` | Sprint this build represents; tabs, tiles, settings rows and routes from later sprints are hidden (`13` shows everything for a demo) |
+| Sprint gate | `7` | Fixed in `lib/core/features.dart` for debug and release; later sprint routes and tabs remain hidden |
 | `MEDAIX_HEALTH_CONNECT` | `true` | Show the Health Connect connection and import controls (set to `false` to hide them) |
 | `MEDAIX_FAKE_DATA` | `false` | Use in-memory fakes for reports and profile too (no backend needed) |
 | `API_HEALTH_TIMEOUT` | `30` | Seconds to wait for one health probe |
@@ -117,7 +124,7 @@ dialog to installed users; GitHub must publish the signed APK first.
 | `lib/theme/clay_tokens.dart` | `ClayTokens`, `ClayAccents`, `ClayDepth`, `context.clay`, and `context.accents` |
 | `lib/theme/clay_surface.dart` | Shared surface depth painter for Soft Clay components |
 | `lib/theme/app_theme.dart` | `AppTheme.light` / `.dark` built from the tokens; flat Material 3 component themes |
-| `lib/core/features.dart` | `FeatureFlags` / `featuresProvider`: sprint gating driven by `MEDAIX_SPRINT` |
+| `lib/core/features.dart` | `FeatureFlags` / `featuresProvider`: fixed Sprint 7 build gate |
 | `lib/core/router.dart` | go_router: `StatefulShellRoute` with the tabs of the current sprint, nested sub-routes, short-path aliases, sign-in redirect and the onboarding gate (`AppShell`) |
 | `lib/core/widgets/` | The component kit (`AppScreen`, `AppCard`, buttons, chips, `StatusLabel`, `ListRow`, `ProgressBar`, skeletons, `EmptyState`, `ErrorCard`, `OfflineBanner`, `AppSwitch`, `FloatingNav`, `QrCard`, `showToast`) |
 | `lib/core/brand/brand.dart` | Brand lockup, tile mark, cold-start splash |

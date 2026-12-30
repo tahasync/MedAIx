@@ -141,6 +141,7 @@ class ListRow extends StatelessWidget {
     this.isLast = false,
     this.destructive = false,
     this.titleBold = false,
+    this.dimmed = false,
     this.semanticLabel,
   });
 
@@ -156,13 +157,18 @@ class ListRow extends StatelessWidget {
 
   /// Bold title (report rows, reminder rows).
   final bool titleBold;
+  final bool dimmed;
   final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final TextTheme text = Theme.of(context).textTheme;
-    final Color titleColor = destructive ? c.error : c.text;
+    final Color titleColor = dimmed
+        ? c.muted
+        : destructive
+        ? c.error
+        : c.text;
 
     Widget row = Row(
       children: [
@@ -267,6 +273,7 @@ class ListRows extends StatelessWidget {
             onTap: rows[i].onTap,
             destructive: rows[i].destructive,
             titleBold: rows[i].titleBold,
+            dimmed: rows[i].dimmed,
             semanticLabel: rows[i].semanticLabel,
             isLast: i == rows.length - 1,
           ),

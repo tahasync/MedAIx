@@ -17,11 +17,14 @@ device in `SharedPreferences`; they are not sent to the API. Enabling fasting
 does not use location or calculate times from a calendar. The local health-data
 clear operation removes the Wellness cache and device-only Wellness settings.
 
-Health Connect is optional and disabled by default. When enabled and permitted,
-the app reads daily step totals only while in the foreground, no more often
-than once every five minutes. The aggregate is sent to the authenticated API as
-an imported step entry. Users can disconnect access or delete imported steps;
-deleting health data removes the account's Wellness entries.
+Health Connect is optional and disabled by default. With permission, the app
+can import steps, sleep sessions and workouts. Sync attempts are normally
+throttled to five-minute intervals. Background sync requires the additional
+background-read permission. The app may store a source label for the
+contributing device or service. Android widgets display daily totals and support
+quick logging, including locally queued actions when offline. Users can
+disconnect Health Connect or delete imported data. Deleting health data removes
+the account's Wellness entries.
 
 ## Local storage
 

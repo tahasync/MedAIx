@@ -1,7 +1,7 @@
 name: tahasync_medaix
 description: "MedAIx — AI-powered clinical decision support."
 publish_to: 'none'
-version: 0.2.5+16
+version: 0.2.6+17
 
 environment:
   sdk: ^3.12.2
@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^2.6.1
   material_ui: ^1.2.0
+  # Material's platform-adaptive controls can reference Cupertino icons.
+  cupertino_icons: ^1.0.9
   http: ^1.2.2
   # File selection and camera capture for Sprint 1 OCR.
   # Pinned to >=13 because 8.x's Android module compiles against API 34 and
@@ -50,6 +52,7 @@ flutter:
   # Keep all three in sync with tool/generate_icons.py. logo.png is the complete
   # lockup (tile + wordmark + tagline) used by the splash and sign-in screens.
   assets:
+    - assets/medaix-launcher-icon-1024.png
     - assets/logo.png
     - assets/logo-dark.png
     - assets/wordmark.png

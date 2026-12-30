@@ -236,9 +236,14 @@ class _PickView extends StatelessWidget {
         Semantics(
           label: 'Optical character recognition language: English',
           child: Text(
-            'OCR reads English text',
+            'Text recognition supports English',
             style: text.bodySmall?.copyWith(color: c.muted),
           ),
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Text(
+          'Use a clear, well-lit photo or PDF with all edges visible.',
+          style: text.bodySmall?.copyWith(color: c.muted),
         ),
         const SizedBox(height: AppSpace.cardGap),
         EmptyState(

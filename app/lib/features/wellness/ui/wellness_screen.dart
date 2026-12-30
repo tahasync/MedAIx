@@ -220,6 +220,11 @@ class _WellnessScreenState extends ConsumerState<WellnessScreen> {
     final String? healthSourceLabel = activeUserId == null
         ? null
         : ref.watch(healthConnectSourceLabelProvider(activeUserId)).valueOrNull;
+    final DateTime? healthSyncAttempt = activeUserId == null
+        ? null
+        : ref
+              .watch(healthConnectLastSyncAttemptProvider(activeUserId))
+              .valueOrNull;
     ref.listen(wellnessProvider, (_, next) {
       final WellnessDay? day = next.valueOrNull;
       ref.read(appBannerProvider.notifier)
@@ -321,6 +326,7 @@ class _WellnessScreenState extends ConsumerState<WellnessScreen> {
               fastingDates: fastingDates,
               fastingWaterBuckets: fastingWaterBuckets,
               healthSourceLabel: healthSourceLabel,
+              healthSyncAttempt: healthSyncAttempt,
               onFastingChanged: userId == null
                   ? null
                   : (value) => _setFastingDay(userId, todayKey, value),

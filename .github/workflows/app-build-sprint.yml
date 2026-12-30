@@ -3,11 +3,6 @@ name: App Build Debug
 on:
   workflow_dispatch:
     inputs:
-      sprint:
-        description: Sprint number for the debug build
-        type: number
-        default: 6
-        required: true
       health_connect:
         description: Include optional Health Connect sync
         type: boolean
@@ -72,9 +67,9 @@ jobs:
           python -m json.tool android/app/google-services.json > /dev/null
 
       - name: Build debug APK
+        # The Sprint 7 gate is fixed in lib/core/features.dart.
         run: >-
           flutter build apk --debug
-          --dart-define=MEDAIX_SPRINT=${{ inputs.sprint || 6 }}
           --dart-define=MEDAIX_HEALTH_CONNECT=${{ github.event_name != 'workflow_dispatch' || inputs.health_connect }}
 
       - name: Verify APK exists
@@ -86,7 +81,7 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: app-debug-sprint${{ inputs.sprint || 6 }}.apk
+          name: app-debug-sprint7.apk
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
 

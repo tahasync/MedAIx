@@ -92,9 +92,12 @@ class _WeekDayButton extends StatelessWidget {
     final Color color = context.colors.primary;
     return Semantics(
       button: true,
-      label: fastingDay
-          ? '$name, Fasting day, goals paused'
-          : '$name, $score percent${goalReached ? ', goal reached' : ''}',
+      selected: today,
+      label:
+          (today ? "$name, selected, " : "$name, ") +
+          (fastingDay
+              ? 'Fasting day, goals paused'
+              : '$score percent${goalReached ? ', goal reached' : ''}'),
       child: ExcludeSemantics(
         child: InkWell(
           onTap: onTap,

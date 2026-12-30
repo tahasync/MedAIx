@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.6 — 2026-12-30
+
+- Complete Sprint 7 buffer and hardening for the locked Sprint 1–6 feature scope.
+- Refine two-step sign-up, password feedback and shared splash/account loading presentation.
+- Document Neon Managed Better Auth and Firebase Google Sign-In alignment.
+- Add report recovery guidance, readable status labels and trend chart legends.
+- Refine Home alerts, Wellness actions, Health Connect settings, upload guidance and Android widget icon alignment.
+- Record Semester 1 QA evidence and report chapters.
+
+See [release notes](release-notes/v0.2.6.md).
+
 ## 0.2.5
 
 - Refresh Android wellness widgets with branded surfaces, metric icons and quick actions.

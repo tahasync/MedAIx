@@ -36,6 +36,7 @@ List<Widget> wellnessContent(
   required Set<String> fastingDates,
   required Map<FastingBucket, int> fastingWaterBuckets,
   String? healthSourceLabel,
+  DateTime? healthSyncAttempt,
 }) {
   final accents = context.accents;
   final bool waterRemaining =
@@ -132,22 +133,21 @@ List<Widget> wellnessContent(
                 pendingSync: day.pendingSyncCount > 0,
                 actions: [
                   QuickAddOption(
-                    label: '+$kWaterStepMl',
+                    label: '+$kWaterStepMl ml',
                     semanticsLabel: 'Add $kWaterStepMl millilitres of water',
                     onTap: () => onAddWater(kWaterStepMl),
                   ),
                   QuickAddOption(
-                    label: '+500',
+                    label: '+500 ml',
                     semanticsLabel: 'Add 500 millilitres of water',
                     onTap: () => onAddWater(500),
                   ),
                   QuickAddOption(
-                    label: 'Custom…',
+                    label: 'Custom',
                     semanticsLabel: 'Add a custom amount of water',
                     onTap: onOpenWater,
                   ),
                 ],
-                // Equal width keeps the quick actions on one row on phones.
                 equalActions: true,
               ),
               if (fastingDay && fastingWaterBuckets.isNotEmpty) ...[
@@ -184,20 +184,21 @@ List<Widget> wellnessContent(
             goalReached:
                 !fastingDay && day.stepGoal > 0 && day.stepProgress >= 1,
             pendingSync: day.pendingSyncCount > 0,
-            sourceLabel: day.steps > 0 ? healthSourceLabel ?? 'Phone' : null,
+            sourceLabel: day.steps > 0 ? healthSourceLabel : null,
+            syncAttempt: healthSyncAttempt,
             actions: [
               QuickAddOption(
-                label: '+1,000',
+                label: '+1,000 steps',
                 semanticsLabel: 'Add 1,000 steps',
                 onTap: () => onLogSteps(1000),
               ),
               QuickAddOption(
-                label: '+500',
+                label: '+500 steps',
                 semanticsLabel: 'Add 500 steps',
                 onTap: () => onLogSteps(500),
               ),
               QuickAddOption(
-                label: 'Custom…',
+                label: 'Custom',
                 semanticsLabel: 'Add a custom number of steps',
                 onTap: onOpenSteps,
               ),
@@ -220,22 +221,22 @@ List<Widget> wellnessContent(
             detail: day.exerciseLabel == null ? '' : 'Activity logged today',
             goalReached: !fastingDay && day.exerciseLabel != null,
             pendingSync: day.pendingSyncCount > 0,
-            sourceLabel: day.exerciseLabel == null
-                ? null
-                : healthSourceLabel ?? 'Phone',
+            syncAttempt: healthSyncAttempt,
+            sourceLabel: day.exerciseLabel == null ? null : healthSourceLabel,
+            equalActions: true,
             actions: [
               QuickAddOption(
-                label: 'Walk\n10 min',
+                label: 'Walk · 10 min',
                 semanticsLabel: 'Log a 10 minute walk',
                 onTap: () => onLogActivity('Walk', 10),
               ),
               QuickAddOption(
-                label: 'Stretch\n10 min',
+                label: 'Stretch · 10 min',
                 semanticsLabel: 'Log 10 minutes of stretching',
                 onTap: () => onLogActivity('Stretch', 10),
               ),
               QuickAddOption(
-                label: 'Other…',
+                label: 'Other activity',
                 semanticsLabel: 'Log another activity',
                 onTap: onOpenMovement,
               ),
@@ -252,9 +253,8 @@ List<Widget> wellnessContent(
           child: HabitTile(
             icon: LucideIcons.moon,
             title: 'Sleep',
-            sourceLabel: day.sleepMinutes == null
-                ? null
-                : healthSourceLabel ?? 'Phone',
+            syncAttempt: healthSyncAttempt,
+            sourceLabel: day.sleepMinutes == null ? null : healthSourceLabel,
             value: day.sleepMinutes == null
                 ? 'No sleep logged'
                 : formatSleep(day.sleepMinutes!),
@@ -267,7 +267,7 @@ List<Widget> wellnessContent(
                   onTap: () => onSaveSleep(minutes),
                 ),
               QuickAddOption(
-                label: 'Custom…',
+                label: 'Custom',
                 semanticsLabel: 'Log custom sleep duration',
                 onTap: onOpenSleep,
               ),

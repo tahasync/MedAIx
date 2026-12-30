@@ -4,7 +4,7 @@ cd /d "%~dp0"
 title MedAIx Android Emulator
 
 set "NO_INSTALL=0"
-set "BUILD_APP=0"
+set "BUILD_APP=1"
 goto parse_args
 
 :parse_args
@@ -17,6 +17,11 @@ if /i "%~1"=="--no-install" (
 )
 if /i "%~1"=="--build" (
   set "BUILD_APP=1"
+  shift
+  goto parse_args
+)
+if /i "%~1"=="--no-build" (
+  set "BUILD_APP=0"
   shift
   goto parse_args
 )
@@ -133,22 +138,21 @@ goto wait_for_boot
 
 :booted
 echo Android is ready on %DEVICE%.
+echo Checking the local API at http://127.0.0.1:%MEDAIX_API_PORT%/health ...
+powershell.exe -NoProfile -Command "try { Invoke-RestMethod -Uri 'http://127.0.0.1:%MEDAIX_API_PORT%/health' -TimeoutSec 5 | Out-Null; exit 0 } catch { exit 1 }" >nul 2>&1
+if errorlevel 1 (
+  echo The API is not responding on port %MEDAIX_API_PORT%.
+  echo Start api.bat --port %MEDAIX_API_PORT% in a separate terminal.
+  echo The emulator can continue; API features will work when the service is ready.
+)
 if "%NO_INSTALL%"=="1" goto done
 set "APK=%~dp0app\build\app\outputs\flutter-apk\app-debug.apk"
 if "%BUILD_APP%"=="1" (
   echo Building the debug APK...
   pushd "%~dp0app"
-  if defined MEDAIX_API_PORT (
-    call flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:%MEDAIX_API_PORT%
-  ) else (
-    call flutter build apk --debug
-  )
-  set "BUILD_RESULT=%ERRORLEVEL%"
+  call flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:%MEDAIX_API_PORT%
+  if errorlevel 1 goto build_failed
   popd
-  if not "%BUILD_RESULT%"=="0" (
-    echo Flutter APK build failed with exit code %BUILD_RESULT%.
-    exit /b %BUILD_RESULT%
-  )
 )
 if not exist "%APK%" (
   echo Debug APK not found: %APK%
@@ -168,13 +172,18 @@ if errorlevel 1 (
   exit /b 1
 )
 :done
-echo Emulator is ready. API emulator URL: http://10.0.2.2:%MEDAIX_API_PORT% (default port 8000).
+echo Emulator is ready. API emulator URL: http://10.0.2.2:%MEDAIX_API_PORT%
 exit /b 0
+
+:build_failed
+popd
+echo Flutter APK build failed. Check the Flutter output above.
+exit /b 1
 
 :find_device
 "%ADB%" devices >"%ADB_TEMP%\devices.txt" 2>&1
 findstr /b /c:"emulator-" "%ADB_TEMP%\devices.txt" >"%ADB_TEMP%\ready-devices.txt"
-for /f "tokens=1,2" %%D in (%ADB_TEMP%\ready-devices.txt) do if /i "%%E"=="device" if not defined DEVICE set "DEVICE=%%D"
+for /f "usebackq tokens=1,2" %%D in ("%ADB_TEMP%\ready-devices.txt") do if /i "%%E"=="device" if not defined DEVICE set "DEVICE=%%D"
 exit /b 0
 
 :device_timeout
@@ -186,14 +195,15 @@ echo Android did not finish booting within 4 minutes on %DEVICE%.
 exit /b 1
 
 :usage
-echo Usage: emulator.bat [--build] [--no-install] [--api-port PORT]
+echo Usage: emulator.bat [--build ^| --no-build] [--no-install] [--api-port PORT]
 echo.
-echo Starts or reuses the configured AVD, waits for boot, installs the existing debug APK, and launches MedAIx.
-echo --build       Build the APK first. With --api-port, embed that emulator API URL.
+echo Starts or reuses the configured AVD, builds and installs the debug APK, and launches MedAIx.
+echo --build       Build the APK with the selected API URL (default).
+echo --no-build    Install the existing APK. Its embedded API URL must match the port.
 echo --no-install  Start and wait for the emulator without installing or launching the app.
-echo --api-port    API port shown in the final emulator URL (default: 8000).
+echo --api-port    API port to embed in the APK (default: MEDAIX_API_PORT or 8000).
 exit /b 0
 
 :usage_error
-echo Usage: emulator.bat [--build] [--no-install] [--api-port PORT]
+echo Usage: emulator.bat [--build ^| --no-build] [--no-install] [--api-port PORT]
 exit /b 2

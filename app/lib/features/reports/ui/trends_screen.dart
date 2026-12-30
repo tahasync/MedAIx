@@ -356,6 +356,8 @@ class _TrendBody extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: AppSpace.sm),
+              TrendLegend(series: series),
               const SizedBox(height: AppSpace.md),
               PointLabels(series: series),
             ],

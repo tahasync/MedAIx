@@ -19,6 +19,32 @@ def test_matched_term_details_report_glossary_terms_and_preserve_source_values()
     assert "14.8 g/dL" in text and "12.0-13.5" in text
 
 
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "CBC Report\nHemoglobin 14.8 g/dL 12.0 - 17.5\nMCV 86 fL 75 - 85",
+            [
+                "14.8 g/dL (reported range: 12.0–17.5) — within the printed range",
+                "86 fL (reported range: 75–85) — above the printed range",
+            ],
+        ),
+        (
+            "Lipid profile\nGlucose 98 mg/dL 70 - 100",
+            ["98 mg/dL (reported range: 70–100) — within the printed range"],
+        ),
+    ],
+)
+def test_structured_summary_retains_measurements_and_printed_ranges(
+    source: str, expected: list[str]
+) -> None:
+    details = simplify_module.matched_term_details(source)
+    summary = simplify_module.simplify_text(source).simplified_text
+    for measurement in expected:
+        assert measurement in summary
+    assert all("original_term" in term for term in details)
+
+
 def test_simplifier_loads_only_the_needed_scipacy_components() -> None:
     assert simplify_module._NLP.meta["name"] == "core_sci_sm"
     assert "parser" in simplify_module._NLP.pipe_names

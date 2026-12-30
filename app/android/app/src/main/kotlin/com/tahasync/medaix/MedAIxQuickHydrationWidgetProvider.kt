@@ -23,9 +23,9 @@ class MedAIxQuickHydrationWidgetProvider : HomeWidgetProvider() {
             val water = widgetData.getInt("waterMl", 0)
             val goal = widgetData.getInt("waterGoalMl", 0)
             val score = widgetData.getInt("habitScore", 0).coerceIn(0, 100)
-            val progress = if (goal > 0) (water * 100 / goal).coerceIn(0, 100) else 0
+            val progress = if (goal > 0) (water.toLong() * 100 / goal).toInt().coerceIn(0, 100) else 0
             views.setTextViewText(R.id.hydration_widget_total, "${NumberFormat.getIntegerInstance(Locale.getDefault()).format(water)} / ${NumberFormat.getIntegerInstance(Locale.getDefault()).format(goal)} ml")
-            views.setTextViewText(R.id.hydration_widget_score, "$score%")
+            views.setTextViewText(R.id.hydration_widget_score, "${if (goal > 0) progress else score}%")
             views.setProgressBar(R.id.hydration_widget_progress, 100, progress, false)
             views.setContentDescription(
                 R.id.hydration_widget_root,

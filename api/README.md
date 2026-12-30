@@ -5,6 +5,9 @@ upload/OCR, SciSpaCy-backed biomedical parsing with deterministic glossary simpl
 storage, rule-based numeric trends, and wellness logging. OCR reads English
 text only.
 
+Sprint 7 hardening is included in release 0.2.6. Functional regression evidence and remaining acceptance work are
+recorded in [the QA report](../docs/sprint-7-qa-hardening-report.md).
+
 **Team ownership:** Suleman Ahmad owns FastAPI, OCR/NLP, API, and AI/ML
 integration and serves as Scrum Master. Muhammad Taha Naeem owns Flutter
 frontend delivery. Adil Hayat Khan owns QA, documentation, deployment

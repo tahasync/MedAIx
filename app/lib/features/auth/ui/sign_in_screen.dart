@@ -15,6 +15,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../data/auth_gateway.dart';
 import '../providers/auth_providers.dart';
+import 'auth_presentation.dart';
 import 'create_account_form.dart';
 
 enum _Pending { none, email, google }
@@ -27,7 +28,7 @@ class SignInScreen extends ConsumerStatefulWidget {
 }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
-  final GlobalKey<FormState> _form = GlobalKey<FormState>();
+  GlobalKey<FormState> _form = GlobalKey<FormState>();
   final TextEditingController _email = TextEditingController();
   final TextEditingController _password = TextEditingController();
 
@@ -36,6 +37,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   bool _validateLive = false;
   _Pending _pending = _Pending.none;
   String? _error;
+  int _errorPulse = 0;
 
   bool get _busy => _pending != _Pending.none;
 
@@ -83,7 +85,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     setState(() {
       _pending = _Pending.none;
       if (result.message != null) {
-        _error = '${result.message} Nothing has changed on your account.';
+        _error = authRecoveryMessage(result.message!);
+        _errorPulse++;
       }
     });
   }
@@ -100,7 +103,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     setState(() {
       _pending = _Pending.none;
       if (result.message != null) {
-        _error = '${result.message} Nothing has changed on your account.';
+        _error = authRecoveryMessage(result.message!);
       }
     });
   }
@@ -111,20 +114,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       _error = null;
       _validateLive = false;
       _form.currentState?.reset();
+      _form = GlobalKey<FormState>();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final TextTheme text = Theme.of(context).textTheme;
     final bool configured = ref.watch(authGatewayProvider).isConfigured;
-    final String title = _creatingAccount
-        ? 'Create your account'
-        : 'Welcome back';
-    final String subtitle = _creatingAccount
-        ? 'Step 1 of 3 · Takes about 90 seconds.'
-        : 'Sign in to see your reports in plain language.';
 
     return AppScaffold(
       body: AppScreen(
@@ -133,32 +129,45 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           const SizedBox(height: AppSpace.xl),
           const Center(child: BrandLockup(width: 220)),
           const SizedBox(height: AppSpace.xxxl),
-          Semantics(
-            header: true,
-            child: Text(title, style: text.headlineMedium),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(subtitle, style: text.bodyMedium?.copyWith(color: c.muted)),
-          const SizedBox(height: AppSpace.headerGap),
-          if (!configured)
-            const _NotConfiguredCard()
-          else if (_creatingAccount)
-            CreateAccountForm(onSignInInstead: _toggleMode)
-          else ...[
-            _signInCard(),
-            if (_error != null) ...[
-              const SizedBox(height: AppSpace.lg),
-              _InlineError(message: _error!),
-            ],
-            const SizedBox(height: AppSpace.xl),
-            const _OrDivider(),
-            const SizedBox(height: AppSpace.xl),
-            GhostButton(
-              label: 'Continue with Google',
-              loading: _pending == _Pending.google,
-              onPressed: _busy ? null : _continueWithGoogle,
+          if (configured)
+            AuthModeSwitcher(
+              creatingAccount: _creatingAccount,
+              onChanged: _busy
+                  ? null
+                  : (create) {
+                      if (create != _creatingAccount) _toggleMode();
+                    },
             ),
-          ],
+          const SizedBox(height: AppSpace.headerGap),
+          AnimatedSwitcher(
+            duration: AppMotion.of(context, const Duration(milliseconds: 220)),
+            child: !configured
+                ? const _NotConfiguredCard()
+                : _creatingAccount
+                ? const CreateAccountForm(key: ValueKey('create'))
+                : Column(
+                    key: const ValueKey('sign-in'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AuthErrorShake(
+                        trigger: _errorPulse,
+                        child: _signInCard(),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: AppSpace.lg),
+                        _InlineError(message: _error!),
+                      ],
+                      const SizedBox(height: AppSpace.xl),
+                      const _OrDivider(),
+                      const SizedBox(height: AppSpace.xl),
+                      GhostButton(
+                        label: 'Continue with Google',
+                        loading: _pending == _Pending.google,
+                        onPressed: _busy ? null : _continueWithGoogle,
+                      ),
+                    ],
+                  ),
+          ),
         ],
       ),
     );
@@ -176,6 +185,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const AuthCardHeader(creatingAccount: false),
+              const SizedBox(height: AppSpace.xl),
               TextFormField(
                 controller: _email,
                 enabled: !_busy,
@@ -213,15 +224,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 ),
               ),
               const SizedBox(height: AppSpace.xl),
-              PrimaryButton(
+              MorphingAuthButton(
                 label: 'Sign in',
                 loading: _pending == _Pending.email,
                 onPressed: _busy ? null : _submit,
-              ),
-              const SizedBox(height: AppSpace.xs),
-              LinkButton(
-                label: 'New here? Create an account',
-                onPressed: _busy ? null : _toggleMode,
               ),
             ],
           ),

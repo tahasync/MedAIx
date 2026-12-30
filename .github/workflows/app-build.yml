@@ -170,6 +170,7 @@ jobs:
           python -m json.tool android/app/google-services.json > /dev/null
 
       - name: Build release APK
+        # The Sprint 7 gate is fixed in lib/core/features.dart.
         # Keep compile-time values out of the Flutter process argument list and
         # action logs. Firebase app configuration is prepared in the prior step.
         env:
@@ -189,7 +190,6 @@ jobs:
               )
           PY
           flutter build apk --release \
-            --dart-define=MEDAIX_SPRINT=6 \
             --dart-define=MEDAIX_HEALTH_CONNECT=${{ github.event_name != 'workflow_dispatch' || inputs.health_connect }} \
             --dart-define-from-file="$DEFINE_FILE"
 

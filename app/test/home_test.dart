@@ -131,7 +131,7 @@ void main() {
 
     // Default fake day: 750/2400 ml water, 4120/6000 steps, no exercise.
     expect(find.byType(ScoreRing), findsNothing);
-    expect(find.text('Habit score 40'), findsOneWidget);
+    expect(find.text('Habit score 40%'), findsOneWidget);
     expect(find.byType(ProgressBar), findsOneWidget);
     expect(
       tester.getSemantics(find.byType(ProgressBar)).label,

@@ -109,12 +109,17 @@ def root(id):
 
 
 def button(id, text, image, primary=False, weight=False):
-    item = view("TextView", "0dp" if weight else "48dp", "44dp",
-                id=f"@+id/{id}", gravity="center", text=text, textSize="10sp",
-                textStyle="bold", maxLines="1", includeFontPadding="false",
-                textColor="@color/medaix_widget_" + ("primary_text" if primary else "text"),
-                background="@drawable/widget_action_" + ("primary" if primary else "secondary"),
-                drawableTop=f"@drawable/ic_widget_{image}" + ("_primary" if primary else ""))
+    item = view("LinearLayout", "0dp" if weight else "54dp", "48dp",
+                id=f"@+id/{id}", orientation="vertical", gravity="center",
+                paddingHorizontal="4dp", paddingVertical="6dp", minHeight="46dp",
+                background="@drawable/widget_action_" + ("primary" if primary else "secondary"))
+    item.append(view("ImageView", "16dp", "16dp", scaleType="fitCenter",
+                     importantForAccessibility="no",
+                     src=f"@drawable/ic_widget_{image}" + ("_primary" if primary else "")))
+    item.append(view("TextView", "wrap_content", "wrap_content", text=text,
+                     textSize="10sp", textStyle="bold", maxLines="1",
+                     includeFontPadding="false", gravity="center", layout_marginTop="3dp",
+                     textColor="@color/medaix_widget_" + ("primary_text" if primary else "text")))
     if weight:
         item.set(ns("layout_weight"), "1")
     return item
@@ -132,14 +137,16 @@ def header(title, score_id, title_id=None, source_id=None):
     if title_id:
         title_view.set(ns("id"), f"@+id/{title_id}")
     if source_id:
-        copy = layout("0dp", "wrap_content", orientation="vertical")
-        copy.set(ns("layout_weight"), "1")
-        copy.append(title_view)
-        copy.append(view("TextView", "wrap_content", "wrap_content", id=f"@+id/{source_id}",
+        row.append(title_view)
+        row.append(gap(6))
+        row.append(view("TextView", "wrap_content", "wrap_content", id=f"@+id/{source_id}",
                          text="Phone", textSize="10sp", textColor="@color/medaix_widget_muted",
-                         maxLines="1", paddingHorizontal="6dp", paddingVertical="2dp",
+                         maxLines="1", maxWidth="90dp", ellipsize="end",
+                         paddingHorizontal="6dp", paddingVertical="2dp",
                          background="@drawable/widget_action_secondary_shape"))
-        row.append(copy)
+        spacer = layout("0dp", "1dp")
+        spacer.set(ns("layout_weight"), "1")
+        row.append(spacer)
     else:
         title_view.set(ns("layout_weight"), "1")
         title_view.set(ns("layout_width"), "0dp")
@@ -159,13 +166,16 @@ def progress(id):
 
 
 water = root("hydration_widget_root")
+water.set(ns("padding"), "12dp")
 water.set(ns("orientation"), "horizontal")
 water.set(ns("gravity"), "center_vertical")
 stats = layout("0dp", "wrap_content", orientation="vertical")
 stats.set(ns("layout_weight"), "1")
 stats.append(header("MedAIx · Water", "hydration_widget_score", "hydration_widget_title"))
-stats.append(label("0 / 0 ml", 13, id="@+id/hydration_widget_total", textStyle="bold"))
-stats.append(progress("hydration_widget_progress"))
+stats.append(label("0 / 0 ml", 13, id="@+id/hydration_widget_total", textStyle="bold", layout_marginTop="4dp"))
+water_progress = progress("hydration_widget_progress")
+water_progress.set(ns("layout_marginTop"), "6dp")
+stats.append(water_progress)
 water.append(stats)
 water.append(gap(6))
 water.append(button("hydration_widget_add_250", "+250", "water"))
@@ -176,19 +186,23 @@ save_layout("widget_medaix_hydration", water)
 hub = root("wellness_hub_widget_root")
 hub.set(ns("padding"), "8dp")
 hub.append(header("MedAIx Wellness", "wellness_hub_score", "wellness_hub_title", "wellness_hub_source"))
-hub.append(progress("wellness_hub_progress"))
+hub_progress = progress("wellness_hub_progress")
+hub_progress.set(ns("layout_marginTop"), "6dp")
+hub_progress.set(ns("layout_marginBottom"), "6dp")
+hub.append(hub_progress)
 for pair in (("water", "steps"), ("sleep", "movement")):
     row = layout("match_parent", "0dp", orientation="horizontal")
     row.set(ns("layout_weight"), "1")
-    row.set(ns("paddingTop"), "4dp")
+    row.set(ns("paddingTop"), "6dp")
     for index, name in enumerate(pair):
         if index:
             row.append(gap(6))
         card = layout("0dp", "match_parent", orientation="horizontal", gravity="center_vertical",
-                      paddingHorizontal="6dp", background=f"@drawable/widget_stat_{name}")
+                      paddingHorizontal="10dp", paddingVertical="6dp",
+                      background=f"@drawable/widget_stat_{name}")
         card.set(ns("layout_weight"), "1")
         card.append(icon(f"ic_widget_{name}"))
-        card.append(gap(4))
+        card.append(gap(8))
         copy = layout("0dp", "wrap_content", orientation="vertical")
         copy.set(ns("layout_weight"), "1")
         copy.append(label(name.upper(), 9, color="muted", textStyle="bold"))

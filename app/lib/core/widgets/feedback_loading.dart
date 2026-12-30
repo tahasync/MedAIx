@@ -8,6 +8,151 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/clay_surface.dart';
 
+/// A quiet indeterminate loader for the splash screen.
+class MedAIxSweepBar extends StatefulWidget {
+  const MedAIxSweepBar({super.key});
+
+  @override
+  State<MedAIxSweepBar> createState() => _SweepBarState();
+}
+
+class _SweepBarState extends State<MedAIxSweepBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context)) {
+      _motion.stop();
+      _motion.value = 0.5;
+    } else if (!_motion.isAnimating) {
+      unawaited(_motion.repeat(reverse: true));
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 132,
+        height: 6,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.surface2,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: AnimatedBuilder(
+            animation: _motion,
+            builder: (context, _) => Align(
+              alignment: Alignment(
+                Curves.easeInOutCubic.transform(_motion.value) * 2 - 1,
+                0,
+              ),
+              child: Container(
+                width: 44,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: c.primary,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Three softly moving dots, with a static layout for reduced motion.
+class MedAIxWaveDots extends StatefulWidget {
+  const MedAIxWaveDots({super.key});
+
+  @override
+  State<MedAIxWaveDots> createState() => _WaveDotsState();
+}
+
+class _WaveDotsState extends State<MedAIxWaveDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1050),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context)) {
+      _motion.stop();
+      _motion.value = 0;
+    } else if (!_motion.isAnimating) {
+      unawaited(_motion.repeat());
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final bool reduced = AppMotion.reduced(context);
+    final colors = <Color>[c.primary, c.ai, c.ok];
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 18,
+        child: AnimatedBuilder(
+          animation: _motion,
+          builder: (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int i = 0; i < colors.length; i++) ...[
+                if (i > 0) const SizedBox(width: 7),
+                Transform.translate(
+                  offset: Offset(
+                    0,
+                    reduced ? 0 : -4 * _wave((_motion.value - i / 7) % 1),
+                  ),
+                  child: Transform.scale(
+                    scale: reduced
+                        ? 1
+                        : 0.88 + 0.24 * _wave((_motion.value - i / 7) % 1),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors[i],
+                        shape: BoxShape.circle,
+                      ),
+                      child: const SizedBox.square(dimension: 7),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _wave(double phase) => phase < 0.5
+      ? Curves.easeInOut.transform(phase * 2)
+      : Curves.easeInOut.transform((1 - phase) * 2);
+}
+
 /// Mockup `.bar`: 8 high track on `surface2`, primary fill, radius 4.
 class ProgressBar extends StatelessWidget {
   const ProgressBar({

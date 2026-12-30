@@ -32,3 +32,11 @@ final healthConnectSourceLabelProvider = FutureProvider.family<String?, String>(
       ? Future<String?>.value(null)
       : SharedPreferencesHealthConnectStore().sourceLabel(userId),
 );
+
+/// The most recent sync attempt recorded by Health Connect on this device.
+final healthConnectLastSyncAttemptProvider =
+    FutureProvider.family<DateTime?, String>(
+      (ref, userId) => kIsWeb || !Platform.isAndroid
+          ? Future<DateTime?>.value(null)
+          : SharedPreferencesHealthConnectStore().lastSyncAttempt(userId),
+    );

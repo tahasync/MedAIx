@@ -64,18 +64,26 @@ class _CheckInTileState extends State<CheckInTile> {
         const SizedBox(height: AppSpace.xs),
         Text('How are you feeling today?', style: text.bodySmall),
         const SizedBox(height: AppSpace.sm),
-        Wrap(
-          spacing: AppSpace.xs,
-          runSpacing: AppSpace.xs,
-          children: [
-            for (int score = 1; score <= _moods.length; score++)
-              _MoodOption(
-                score: score,
-                label: _moods[score - 1],
-                selected: _score == score,
-                onTap: () => _saveScore(score),
-              ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = (constraints.maxWidth - AppSpace.sm) / 2;
+            return Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.sm,
+              children: [
+                for (int score = 1; score <= _moods.length; score++)
+                  SizedBox(
+                    width: width,
+                    child: _MoodOption(
+                      score: score,
+                      label: _moods[score - 1],
+                      selected: _score == score,
+                      onTap: () => _saveScore(score),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: AppSpace.md),
         TextField(
@@ -161,8 +169,8 @@ class _MoodOption extends StatelessWidget {
               Icon(_moodIcons[score - 1], size: AppSize.iconSmall),
               Text(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                softWrap: true,
+                textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ],

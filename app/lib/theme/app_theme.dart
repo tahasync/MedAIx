@@ -264,9 +264,9 @@ abstract final class AppTheme {
           borderRadius: AppRadius.inputAll,
           borderSide: BorderSide.none,
         ),
-        enabledBorder: const UnderlineInputBorder(
+        enabledBorder: UnderlineInputBorder(
           borderRadius: AppRadius.inputAll,
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: c.outlineStrong),
         ),
         focusedBorder: UnderlineInputBorder(
           borderRadius: AppRadius.inputAll,
@@ -280,9 +280,9 @@ abstract final class AppTheme {
           borderRadius: AppRadius.inputAll,
           borderSide: BorderSide(color: c.error, width: 2),
         ),
-        disabledBorder: const UnderlineInputBorder(
+        disabledBorder: UnderlineInputBorder(
           borderRadius: AppRadius.inputAll,
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: c.hairline),
         ),
       ),
       chipTheme: ChipThemeData(

@@ -172,12 +172,7 @@ class _ButtonBase extends StatelessWidget {
           ExcludeSemantics(child: Icon(icon, size: AppSize.icon)),
         if (loading || icon != null) const SizedBox(width: AppSpace.md),
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
+          child: Text(label, softWrap: true, textAlign: TextAlign.center),
         ),
       ],
     );

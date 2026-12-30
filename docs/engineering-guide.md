@@ -35,7 +35,7 @@ app/lib/
            app_theme.dart   AppTheme.light / .dark built from AppColors
            ai_surface.dart automated-content surface exceptions
   core/    router.dart      go_router: StatefulShellRoute (tabs per sprint) + AppShell gate
-           features.dart    FeatureFlags / featuresProvider — sprint gating (MEDAIX_SPRINT)
+           features.dart    FeatureFlags / featuresProvider — fixed Sprint 7 gate
            widgets/         the component kit (import `core/widgets/widgets.dart`)
            brand/           BrandLockup / BrandMark / BootSplash
            connectivity.dart isOfflineProvider
@@ -91,13 +91,10 @@ safe move; no broad split is bundled into the component refactors above.
 - Auth is Firebase (email/password + Google) via `AuthGateway`; the router
   redirects to `/sign-in` without a session. `AppShell` shows onboarding until
   the profile is complete or the user skipped.
-- **Sprint gating.** Delivery follows [`roadmap.md`](roadmap.md), one epic per sprint.
-  `core/features.dart` reads `MEDAIX_SPRINT` (default 5 = the current sprint)
-  and `featuresProvider` hides every tab, Home tile, Settings row and route
-  from a later sprint (wellness 4, meds 9, scan 10, doctor match 11, share 12,
-  portal + reminders 13). New screens must check the flag the same way. Bump
-  the default only when that sprint's backend is wired;
-  `--dart-define=MEDAIX_SPRINT=13` shows everything for a demo.
+- **Sprint gating.** Delivery follows [`roadmap.md`](roadmap.md). The build
+  constant in `core/features.dart` is locked to Sprint 7 for debug and release.
+  `featuresProvider` hides later tabs, tiles, settings rows and routes. Advance
+  the constant only when the next scope is approved and implemented.
   `test/feature_gate_test.dart` pins the current sprint; the test harness
   enables all features so screen tests can reach any screen.
 - Routes: tabs `/`, `/reports`, `/meds`, `/wellness`, `/settings`; nested

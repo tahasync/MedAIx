@@ -245,8 +245,9 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 ListRow(
                   title: 'Dark appearance',
+                  dimmed: followSystem,
                   subtitle: followSystem
-                      ? 'Controlled by your device theme'
+                      ? 'Turn off Follow system theme to choose manually.'
                       : null,
                   trailing: AppSwitch(
                     value: effectiveDark,

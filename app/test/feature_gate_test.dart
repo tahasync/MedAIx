@@ -16,9 +16,9 @@ void main() {
     expect(galleryRoutesForBuild(debugBuild: true), hasLength(1));
   });
 
-  test('this build stays within the Sprint 6 semester gate', () {
+  test('this build stays within the Sprint 7 semester gate', () {
     const FeatureFlags f = FeatureFlags(kBuildSprint);
-    expect(kBuildSprint, inInclusiveRange(5, 6));
+    expect(kBuildSprint, 7);
     expect(f.trends, isTrue);
     expect(f.wellness, isTrue);
     expect(f.meds, isFalse);
@@ -30,8 +30,8 @@ void main() {
     expect(f.dataExport, isFalse);
   });
 
-  test('Sprint 6 keeps later epics off', () {
-    const FeatureFlags f = FeatureFlags(6);
+  test('Sprint 7 keeps later epics off', () {
+    const FeatureFlags f = FeatureFlags(7);
     expect(f.trends, isTrue);
     expect(f.wellness, isTrue);
     expect(f.meds, isFalse);

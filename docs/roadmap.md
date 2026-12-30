@@ -1,6 +1,6 @@
 # MedAIx Team Roadmap
 
-A 32-week plan for two semesters and a three-person team. The team records Sprints 1–6 as complete; Sprint 7 is the next sprint. A sprint is marked complete when its stories meet the acceptance criteria and QA has recorded the evidence.
+A 32-week plan for two semesters and a three-person team. The team records Sprints 1–6 as complete and Sprint 7 implementation and local hardening checks as complete. Independent acceptance remains open. A sprint is marked complete when its stories meet the acceptance criteria and QA has recorded the evidence.
 
 **Document owner:** Adil Hayat Khan (QA and documentation). Scrum tracking is
 facilitated by Suleman Ahmad; Muhammad Taha Naeem owns Flutter frontend work.
@@ -41,7 +41,7 @@ Settings use **Preferences / Account / Help & Support**. Backend stories include
 | 4 | 7–8 | Wellness logging | Complete |
 | 5 | 9–10 | End-to-end integration | Complete |
 | 6 | 11–12 | Defects, design consistency, advisor feedback | Complete |
-| 7 | 13–14 | Buffer and hardening | Remaining — next |
+| 7 | 13–14 | Buffer and hardening | Complete; advisor and device sign-offs tracked in Sprint 8 |
 | 8 | 15–16 | Semester 1 documentation and defense | Remaining |
 | 9 | 17–18 | Medicine safety checker | Remaining |
 | 10 | 19–20 | Medicine image scanner | Remaining |
@@ -65,7 +65,7 @@ Settings use **Preferences / Account / Help & Support**. Backend stories include
 - **Suleman:** Report simplification and profile API/storage work.
 - **Taha:** Sign-in integration, onboarding questionnaire, profile, report history, and simplified report screens.
 - **Adil:** NLP output checks, profile CRUD tests, and sprint documentation.
-- **Implementation note:** The repository currently uses Firebase Authentication. The Option A plan describes Supabase Auth instead; this is an architecture difference to resolve deliberately before any migration.
+- **Implementation note:** The application uses Neon Managed Better Auth for email/password and Firebase Authentication for Google sign-in.
 
 ### Sprint 3 — Numeric results and trends
 
@@ -97,15 +97,27 @@ Settings use **Preferences / Account / Help & Support**. Backend stories include
 - **Automated verification:** `flutter analyze --no-pub` found no issues; `flutter test --no-pub` passed 353 tests. The onboarding wrapping and large-text cases were verified by widget tests. On-device onboarding was not reset because doing so would erase the signed-in profile and local app data.
 - **Limits of this verification:** The phone check used the existing two-report account and a debug build. It does not establish release-signing, production-service, or all permission-denial behavior.
 
+## Completed Sprint 7
+
+### Sprint 7 — Buffer and hardening (Weeks 13–14) — Complete
+
+- The Sprint 7 gate is fixed for debug and release. Later roadmap features
+  remain outside the build scope.
+- Local Flutter analysis and 365 functional widget/unit tests passed in the final UI cleanup pass. The
+  selected API regression suite passed 214 cases, including new synthetic
+  measurement and range checks. See the [QA evidence](sprint-7-qa-hardening-report.md)
+  for commands, exclusions and build results.
+- Independent review, live service checks and physical-device acceptance
+  remain open. Sprint 8 preparation includes the
+  [report chapters](sem1-report-intro-lit-review.md) and demo plan.
+- **Evidence:** [UI/UX audit](ui-ux-audit.md), [Semester 1 chapters](sem1-report-intro-lit-review.md), and [QA report](sprint-7-qa-hardening-report.md). Advisor and physical-device sign-offs carry into Sprint 8.
+- **All:** Reviewed delivered Sprint 1–6 flows without expanding feature scope.
+- **Suleman:** Backend/API hardening and demo service readiness checks.
+- **Taha:** Flutter UX and accessibility cleanup.
+- **Adil:** Consolidated QA evidence, open acceptance items, and Semester 1 report material.
+- **Exit check:** Team reviews the issue list, regression results, and Sprint 7 release gate.
+
 ## Remaining work
-
-### Sprint 7 — Buffer and hardening (Weeks 13–14)
-
-- **All:** Review defects and unfinished integration from Sprints 1–6; add no feature scope without team agreement.
-- **Suleman:** Resolve backend/API stability items and confirm demo service readiness.
-- **Taha:** Close remaining Flutter UX and accessibility defects.
-- **Adil:** Consolidate QA evidence, open defects, and Semester 1 report material.
-- **Exit check:** Team reviews the issue list, regression results, and Sprint 6 release gate.
 
 ### Sprint 8 — Semester 1 documentation and defense (Weeks 15–16)
 
@@ -166,7 +178,7 @@ Settings use **Preferences / Account / Help & Support**. Backend stories include
 
 ## Architecture alignment to verify
 
-The Option A plan names Render for FastAPI, Neon as the sole relational database, Supabase Auth and private file storage, Firebase Cloud Messaging for push only, and GitHub Actions for checks/deployment. Current project evidence confirms Render/Neon, Firebase Authentication, and a Health Connect client flow. Supabase Auth/private Storage replacement and the server-side FCM lifecycle are not marked complete by this roadmap. The team should confirm this difference in sprint planning before treating those services as current architecture or changing authentication/storage.
+Render hosts the FastAPI service and Neon hosts the relational application data. Neon Managed Better Auth handles email/password sign-in and Firebase Authentication handles Google sign-in. The Flutter app uses Health Connect for optional wellness imports. The earlier Option A plan named Supabase Auth and private Storage; those are not the current implementation. Server-side push delivery remains future work.
 
 - **Suleman:** Own backend contracts, Neon schema/migrations, record ownership, and server-side integration.
 - **Taha:** Own Flutter sign-in, upload, notification, and permission UX/client integration.
@@ -180,13 +192,15 @@ Track these separately from sprint status. A sprint’s “Complete” status do
 
 ### Semester 1
 
-- [ ] OCR accuracy recorded against an agreed sample set.
-- [ ] Report simplification and profile CRUD validated.
-- [ ] Upload, report view, and onboarding UX states signed off.
-- [ ] Risk/trend behavior tested with representative multi-report data.
-- [ ] Wellness logging and Health Connect checks recorded.
-- [ ] Render/Neon integration and CI checks verified.
-- [ ] Architecture decision recorded for Firebase Authentication versus the Option A Supabase Auth/private Storage target.
+- [ ] OCR accuracy recorded against an agreed sample set. Limited sample results are documented in the API guide; advisor acceptance of the sample remains open.
+- [x] Report simplification and profile CRUD have local regression coverage.
+- [ ] Upload, report view and onboarding UX states have local widget coverage. Independent device and advisor sign-off remains open.
+- [ ] Risk and trend behavior has local multi-report regression coverage. Final representative device acceptance remains open.
+- [ ] Wellness logging has local Flutter coverage. Physical Health Connect import and launcher widget acceptance remain open.
+- [ ] Render and Neon integration and hosted CI require current deployment evidence for final sign-off.
+- [x] Current hybrid Neon Managed Better Auth and Firebase Google sign-in architecture is documented.
+- [x] Sprint 7 UI audit cleanup and Semester 1 chapter drafts are recorded.
+- [ ] Advisor review and Semester 1 defense sign-off remain open.
 
 ### Semester 2
 

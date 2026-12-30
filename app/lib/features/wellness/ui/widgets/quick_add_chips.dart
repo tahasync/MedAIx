@@ -53,29 +53,33 @@ class QuickAddChips extends StatelessWidget {
       );
     }
     if (equalWidth && options.isNotEmpty) {
-      return Row(
+      // Use the viewport here so the chips can participate in the grid's
+      // intrinsic-height layout without nesting a LayoutBuilder.
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final columns = MediaQuery.sizeOf(context).width >= 360 * scale ? 2 : 1;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (int index = 0; index < options.length; index++) ...[
-            if (index > 0) const SizedBox(width: 3),
-            Expanded(child: _chip(options[index], expanded: true, dense: true)),
+          for (int i = 0; i < options.length; i += columns) ...[
+            if (i > 0) const SizedBox(height: AppSpace.sm),
+            if (columns == 2 && i + 1 < options.length)
+              Row(
+                children: [
+                  Expanded(child: _chip(options[i], expanded: true)),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: _chip(options[i + 1], expanded: true)),
+                ],
+              )
+            else
+              _chip(options[i], expanded: true),
           ],
-        ],
-      );
-    }
-    if (fixedWidth != null) {
-      return Wrap(
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.sm,
-        children: [
-          for (final QuickAddOption option in options)
-            SizedBox(width: fixedWidth, child: _chip(option, expanded: true)),
         ],
       );
     }
     return Wrap(
       spacing: AppSpace.sm,
       runSpacing: AppSpace.sm,
-      children: [for (final QuickAddOption option in options) _chip(option)],
+      children: [for (final option in options) _chip(option)],
     );
   }
 
@@ -89,9 +93,9 @@ class QuickAddChips extends StatelessWidget {
     large: true,
     expand: expanded,
     tapHaptic: true,
-    compact: true,
+    compact: false,
     dense: dense,
-    maxLines: option.label.contains('\n') ? 2 : 1,
+    maxLines: null,
     onTap: option.onTap,
   );
 }

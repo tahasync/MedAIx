@@ -25,6 +25,7 @@ class HabitTile extends StatelessWidget {
     this.equalActions = false,
     this.accent,
     this.sourceLabel,
+    this.syncAttempt,
   });
 
   final IconData icon;
@@ -41,6 +42,7 @@ class HabitTile extends StatelessWidget {
   final bool equalActions;
   final ClayAccent? accent;
   final String? sourceLabel;
+  final DateTime? syncAttempt;
 
   @override
   Widget build(BuildContext context) {
@@ -54,53 +56,50 @@ class HabitTile extends StatelessWidget {
             IconTile(icon: icon, accent: accent),
             const SizedBox(width: AppSpace.sm),
             Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall?.copyWith(color: accent?.ink),
-                    ),
-                  ),
-                  if (sourceLabel != null && sourceLabel!.isNotEmpty) ...[
-                    const SizedBox(width: AppSpace.xxs),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 64),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.surface2,
-                          borderRadius: AppRadius.pill,
-                          border: Border.all(color: c.hairline),
-                        ),
-                        child: Semantics(
-                          label: 'Synced · $sourceLabel',
-                          excludeSemantics: true,
-                          child: Text(
-                            'Sync · ${_shortSource(sourceLabel!)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.labelSmall?.copyWith(color: c.muted),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+              child: Text(
+                title,
+                style: text.titleSmall?.copyWith(color: accent?.ink),
               ),
             ),
           ],
         ),
+        if (sourceLabel != null && sourceLabel!.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                backgroundColor: c.surface2,
+                shape: const StadiumBorder(),
+                side: BorderSide(color: c.hairline),
+              ),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (dialogContext) {
+                  final dates = MaterialLocalizations.of(dialogContext);
+                  final time = syncAttempt?.toLocal();
+                  return AlertDialog(
+                    title: const Text('Sync details'),
+                    content: Text(
+                      'Latest Health Connect source: $sourceLabel\nDaily totals may include manual entries.\nLast sync attempt: ${time == null ? 'Not available' : "${dates.formatMediumDate(time)} ${dates.formatTimeOfDay(TimeOfDay.fromDateTime(time))}"}',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              icon: const Icon(Icons.info_outline, size: 16),
+              label: Text('Last sync · ${_shortSource(sourceLabel!)}'),
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpace.sm),
         Text(
           value,
-          maxLines: equalActions ? 1 : null,
-          overflow: equalActions ? TextOverflow.ellipsis : null,
           style: value.length > 20 ? text.titleMedium : text.titleLarge,
         ),
         if (detail.isNotEmpty) ...[
@@ -193,13 +192,12 @@ class HabitTile extends StatelessWidget {
 }
 
 String _shortSource(String source) {
-  final String value = source.toLowerCase();
-  if (value.contains('samsung') || value.contains('galaxy')) return 'Galaxy';
-  if (value.contains('pixel')) return 'Pixel';
-  if (value.contains('fitbit')) return 'Fitbit';
-  if (value.contains('garmin')) return 'Garmin';
-  if (value.contains('wear os') || value.contains('wearos')) return 'Wear OS';
+  final value = source.toLowerCase();
+  if (value.contains('watch') ||
+      value.contains('wear os') ||
+      value.contains('wearos')) {
+    return 'Watch';
+  }
   if (value.contains('phone')) return 'Phone';
-  if (value.contains('watch')) return 'Watch';
-  return 'Health';
+  return 'Health Connect';
 }

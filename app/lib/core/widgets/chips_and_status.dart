@@ -46,7 +46,7 @@ class AppChip extends StatelessWidget {
 
   /// Allows compact equal-width dashboard chips to fit inside narrow tiles.
   final bool dense;
-  final int maxLines;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +78,9 @@ class AppChip extends StatelessWidget {
           child: Text(
             label,
             maxLines: maxLines,
-            overflow: TextOverflow.ellipsis,
+            overflow: maxLines == null
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
             style:
                 (compact
                         ? Theme.of(context).textTheme.labelSmall
@@ -119,8 +121,10 @@ class AppChip extends StatelessWidget {
           onTap: onTap == null ? null : activate,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: dense ? 0 : AppSize.button),
-            child: SizedBox(
-              height: dense ? AppSize.buttonSmall : AppSize.button,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: dense ? AppSize.buttonSmall : AppSize.button,
+              ),
               child: expand
                   ? SizedBox(width: double.infinity, child: surface)
                   : Center(widthFactor: 1, child: surface),
@@ -154,10 +158,16 @@ extension ValueStatusX on ValueStatus {
 /// Mockup `.st`: icon + word in the status colour. Status is never carried
 /// by colour alone — the icon and the word always travel with it.
 class StatusLabel extends StatelessWidget {
-  const StatusLabel({super.key, required this.status, required this.text});
+  const StatusLabel({
+    super.key,
+    required this.status,
+    required this.text,
+    this.wrap = false,
+  });
 
   final ValueStatus status;
   final String text;
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -172,8 +182,9 @@ class StatusLabel extends StatelessWidget {
         Flexible(
           child: Text(
             text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            maxLines: wrap ? null : 1,
+            softWrap: wrap,
+            overflow: wrap ? TextOverflow.visible : TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               fontWeight: AppType.statusWeight,
               color: fg,

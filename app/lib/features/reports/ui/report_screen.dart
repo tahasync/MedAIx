@@ -187,22 +187,16 @@ class _ReportBody extends StatelessWidget {
     final bool hasOriginal = report.originalText.trim().isNotEmpty;
     final bool lowConfidence =
         report.confidence != null && report.confidence! < kLowConfidence;
-    final String plainRaw = report.hasValues
-        ? report.summary
-        : (report.simplifiedText.trim().isNotEmpty
-              ? report.simplifiedText
-              : report.summary);
+    final String plainRaw = report.hasValues ? report.summary : '';
     final String sourcePlain = plainRaw
         .split(RegExp(r'\r?\n'))
         .where((line) => !line.trimLeft().startsWith('-'))
         .join('\n')
         .trim();
-    final String plain = report.values.isEmpty
-        ? sourcePlain
-        : [
-            if (sourcePlain.isNotEmpty) sourcePlain,
-            _reportFindings(report),
-          ].join('\n\n');
+    final String plain = [
+      if (sourcePlain.isNotEmpty) sourcePlain,
+      _reportFindings(report),
+    ].join('\n\n');
     final int valuesRead = report.valuesRead ?? report.values.length;
     final String dateSource = report.dateSource == 'report'
         ? 'From the report'
@@ -251,50 +245,97 @@ class _ReportBody extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.cardGap),
         ],
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: _ReportSummaryTile(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+            final count = constraints.maxWidth >= 330 * scale
+                ? 3
+                : constraints.maxWidth >= 220 * scale
+                ? 2
+                : 1;
+            final tiles = <Widget>[
+              _ReportSummaryTile(
                 key: const ValueKey<String>('report-values-read'),
                 label: 'Values read',
                 value: '$valuesRead',
               ),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(
-              child: _ReportSummaryTile(
+              _ReportSummaryTile(
                 key: const ValueKey<String>('report-needs-attention'),
                 label: 'Need attention',
                 value: '${report.attentionCount}',
               ),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(
-              child: _ReportSummaryTile(
+              _ReportSummaryTile(
                 key: const ValueKey<String>('report-date-source'),
                 label: 'Date source',
                 value: dateSource,
               ),
-            ),
-          ],
+            ];
+            return Column(
+              children: [
+                for (int start = 0; start < tiles.length; start += count) ...[
+                  if (start > 0) const SizedBox(height: AppSpace.xs),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (
+                          int col = 0;
+                          col < count && start + col < tiles.length;
+                          col++
+                        ) ...[
+                          if (col > 0) const SizedBox(width: AppSpace.xs),
+                          Expanded(child: tiles[start + col]),
+                        ],
+                        if (count == 2 && start == 2) ...[
+                          const SizedBox(width: AppSpace.xs),
+                          const Expanded(child: SizedBox.shrink()),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
         const SizedBox(height: AppSpace.cardGap),
-        AiSurface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const CardTag(
-                icon: LucideIcons.sparkles,
-                label: 'In plain words',
-              ),
-              Text(
-                plain.isEmpty ? 'We couldn’t explain this report yet.' : plain,
-                style: text.bodyMedium,
-              ),
-            ],
+        if (report.values.isEmpty && !showOriginal) ...[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('No values recognized', style: text.titleMedium),
+                const SizedBox(height: AppSpace.sm),
+                Text(
+                  'We couldn’t read structured measurements from this scan. Upload or photograph a clearer, well-lit image of the printed lab table.',
+                  style: text.bodyMedium,
+                ),
+                const SizedBox(height: AppSpace.md),
+                PrimaryButton(
+                  label: 'Upload clearer report',
+                  onPressed: () => context.go(AppRoutes.upload),
+                ),
+              ],
+            ),
           ),
-        ),
+        ] else if (report.values.isNotEmpty)
+          AiSurface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CardTag(
+                  icon: LucideIcons.sparkles,
+                  label: 'In plain words',
+                ),
+                Text(
+                  plain.isEmpty
+                      ? 'We couldn’t explain this report yet.'
+                      : plain,
+                  style: text.bodyMedium,
+                ),
+              ],
+            ),
+          ),
         if (hasOriginal) ...[
           const SizedBox(height: AppSpace.cardGap),
           Container(
@@ -308,7 +349,7 @@ class _ReportBody extends StatelessWidget {
               children: [
                 Expanded(
                   child: _ReportSegment(
-                    label: 'Plain words',
+                    label: report.values.isEmpty ? 'Recovery' : 'Plain words',
                     selected: !showOriginal,
                     onTap: () => onToggle(false),
                   ),
@@ -346,25 +387,27 @@ class _ReportBody extends StatelessWidget {
                   ],
                 ),
         ),
-        const SizedBox(height: AppSpace.cardGap),
-        PrimaryButton(
-          label: 'See how this changes',
-          onPressed: () => context.go(
-            report.values.isEmpty
-                ? AppRoutes.trends
-                : '${AppRoutes.trends}?marker=${Uri.encodeQueryComponent(_trendMarker)}',
+        if (report.values.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.cardGap),
+          PrimaryButton(
+            label: 'See how this changes',
+            onPressed: () => context.go(
+              report.values.isEmpty
+                  ? AppRoutes.trends
+                  : '${AppRoutes.trends}?marker=${Uri.encodeQueryComponent(_trendMarker)}',
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpace.cardGap),
-        AppCard(
-          child: ExplainabilityCard(
-            reason:
-                '${report.attentionCount} of $valuesRead extracted values were flagged using their reference ranges. The displayed measurements remain exactly as read from the report.',
-            provenance: '${report.title} · $dateSource · ${report.dateLabel}',
-            confidence: report.confidence,
-            matchedTerms: report.matchedTerms,
+          const SizedBox(height: AppSpace.cardGap),
+          AppCard(
+            child: ExplainabilityCard(
+              reason:
+                  '${report.attentionCount} of $valuesRead extracted values were flagged using their reference ranges. The displayed measurements remain exactly as read from the report.',
+              provenance: '${report.title} · $dateSource · ${report.dateLabel}',
+              confidence: report.confidence,
+              matchedTerms: report.matchedTerms,
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: AppSpace.xl),
         const AppDisclaimer(),
       ],
@@ -400,8 +443,7 @@ class _ReportSummaryTile extends StatelessWidget {
       children: [
         Text(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          softWrap: true,
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: AppSpace.xs),

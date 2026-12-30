@@ -252,7 +252,8 @@ void main() {
 
       expect(find.byType(SelectableText), findsNothing);
       final Finder original = find.text('Original text');
-      await tester.ensureVisible(original);
+      await Scrollable.ensureVisible(tester.element(original), alignment: 0.2);
+      await tester.pumpAndSettle();
       await tester.tap(original);
       await tester.pumpAndSettle();
 
@@ -260,12 +261,17 @@ void main() {
       expect(find.textContaining('HbA1c 6.4 % (4.0 - 6.0)'), findsOneWidget);
       expect(find.text('6.4 %'), findsNothing);
 
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Plain words')),
+        alignment: 0.2,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plain words'));
       await tester.pumpAndSettle();
       expect(find.text('6.4 %'), findsOneWidget);
     });
 
-    testWidgets('a report with no parsed values shows the full rewrite', (
+    testWidgets('a report with no parsed values offers a clearer upload', (
       tester,
     ) async {
       const LabReport unparsed = LabReport(
@@ -293,15 +299,9 @@ void main() {
         ),
       );
 
-      expect(find.text('In plain words'), findsOneWidget);
-      expect(
-        find.text(
-          'Your results look fine. Nothing here needs a follow-up visit.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(StatusLabel), findsNothing);
-      expect(find.text('This photo was hard to read'), findsOneWidget);
+      expect(find.text('In plain words'), findsNothing);
+      expect(find.text('No values recognized'), findsOneWidget);
+      expect(find.text('Upload clearer report'), findsOneWidget);
       expect(find.text('Values read'), findsOneWidget);
       expect(
         find.descendant(
@@ -319,7 +319,15 @@ void main() {
       );
       expect(find.text('Need attention'), findsOneWidget);
       expect(find.text('From your upload'), findsOneWidget);
-      expect(find.text('See how this changes'), findsOneWidget);
+      expect(find.text('See how this changes'), findsNothing);
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Original text')),
+        alignment: 0.2,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Original text'));
+      await tester.pumpAndSettle();
+      expect(find.text('Some handwritten notes'), findsOneWidget);
     });
 
     testWidgets('missing report shows an error with a way back', (

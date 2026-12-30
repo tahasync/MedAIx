@@ -138,8 +138,12 @@ class AppScreen extends ConsumerWidget {
       });
     }
     final double bottomInset = insetForNav
-        ? AppSize.navClearance + MediaQuery.paddingOf(context).bottom
-        : AppSpace.xxxl + MediaQuery.paddingOf(context).bottom;
+        ? AppSize.navClearance +
+              MediaQuery.paddingOf(context).bottom +
+              MediaQuery.viewInsetsOf(context).bottom
+        : AppSpace.xxxl +
+              MediaQuery.paddingOf(context).bottom +
+              MediaQuery.viewInsetsOf(context).bottom;
 
     Widget list = ListView(
       controller: controller,

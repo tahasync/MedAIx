@@ -28,7 +28,13 @@ if errorlevel 1 (
   echo Invalid API port "%API_PORT%". Use a number from 1 to 65535.
   exit /b 2
 )
+REM Use the same port setting as emulator.bat. Command-line --port takes priority.
+set "MEDAIX_API_PORT=%API_PORT%"
 pushd "%~dp0api"
+if errorlevel 1 (
+  echo Could not open the API directory.
+  exit /b 1
+)
 
 REM The local-test mode is intended for emulator smoke tests. It uses a
 REM throwaway SQLite database and the same locked API dependencies.
@@ -172,7 +178,9 @@ if errorlevel 1 (
 :start_api
 set "PYTHONUNBUFFERED=1"
 echo Starting MedAIx API at http://127.0.0.1:%API_PORT%
+echo Health endpoint: http://127.0.0.1:%API_PORT%/health
 echo From the Android emulator, use http://10.0.2.2:%API_PORT%
+echo In another terminal, run emulator.bat --api-port %API_PORT%
 if /i "%MEDAIX_LOCAL_TEST%"=="1" (
   echo Using an isolated temporary SQLite database. No Neon credentials are read.
 ) else (

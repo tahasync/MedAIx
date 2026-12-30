@@ -50,6 +50,8 @@ class ClaySurface extends StatelessWidget {
                 top: BorderSide(color: rim),
                 left: BorderSide(color: rim),
               )
+            : !clay.isDark && depth != ClayDepth.flat
+            ? Border.fromBorderSide(BorderSide(color: colors.hairline))
             : null,
       ),
       child: child,

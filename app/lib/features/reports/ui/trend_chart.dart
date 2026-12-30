@@ -90,7 +90,7 @@ class TrendChart extends StatelessWidget {
           ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
-              showTitles: true,
+              showTitles: !sameDay,
               reservedSize: 28,
               // Date-valued x coordinates can span months or years. Asking
               // fl_chart for its default interval creates many synthetic day
@@ -285,4 +285,61 @@ String formatTrendValue(double value) => value == value.roundToDouble()
 String _formatAxisValue(double value) {
   final double rounded = double.tryParse(value.toStringAsPrecision(4)) ?? value;
   return formatTrendValue(rounded);
+}
+
+/// Explains the line and the reference band in the chart.
+class TrendLegend extends StatelessWidget {
+  const TrendLegend({super.key, required this.series});
+  final TrendSeries series;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: c.muted);
+    return Wrap(
+      spacing: AppSpace.md,
+      runSpacing: AppSpace.xs,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.circle, size: 12, color: c.primary),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                series.unit.isEmpty
+                    ? 'Measured value'
+                    : 'Measured value (${series.unit})',
+                style: text,
+              ),
+            ),
+          ],
+        ),
+        if (series.low != null || series.high != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 14,
+                height: 10,
+                color: c.ok.withValues(alpha: 0.25),
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  series.referenceRangeLabel?.replaceFirst(
+                        'Normal ',
+                        'Normal reference range: ',
+                      ) ??
+                      'Normal reference range',
+                  style: text,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
 }

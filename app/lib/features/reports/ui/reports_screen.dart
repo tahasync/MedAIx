@@ -17,9 +17,6 @@ import '../data/report_models.dart';
 import '../data/reports_repository.dart';
 import '../providers/reports_providers.dart';
 
-/// Widest a status label may grow before it ellipsises.
-const double _statusMaxWidth = 150;
-
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
 
@@ -218,30 +215,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               horizontal: AppSpace.card,
               vertical: AppSpace.sm,
             ),
-            child: ListRows(
-              rows: [
-                for (final LabReport r in visible)
-                  ListRow(
-                    key: ValueKey<int>(r.id),
-                    leading: const IconTile(
-                      icon: LucideIcons.fileText,
-                      depth: ClayDepth.flat,
-                    ),
-                    title: r.title,
-                    titleBold: true,
-                    subtitle: r.dateLabel,
-                    // Bounded so the label ellipsises at 320 dp / 200 %
-                    // instead of overflowing.
-                    trailing: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: _statusMaxWidth,
-                      ),
-                      child: StatusLabel(status: r.status, text: r.statusText),
-                    ),
-                    semanticLabel:
-                        '${r.title}, ${r.dateLabel}, ${r.statusText}',
-                    onTap: () => context.go(AppRoutes.report(r.id)),
+            child: Column(
+              children: [
+                for (int i = 0; i < visible.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: context.colors.hairline),
+                  _ReportListItem(
+                    key: ValueKey<int>(visible[i].id),
+                    report: visible[i],
                   ),
+                ],
               ],
             ),
           ),
@@ -288,6 +270,55 @@ class _ReportsSkeleton extends StatelessWidget {
           SizedBox(height: AppSpace.gridGap),
           SkeletonBox(height: 56),
         ],
+      ),
+    );
+  }
+}
+
+class _ReportListItem extends StatelessWidget {
+  const _ReportListItem({super.key, required this.report});
+  final LabReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: '${report.title}, ${report.dateLabel}, ${report.statusText}',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: AppRadius.cardAll,
+        onTap: () => context.go(AppRoutes.report(report.id)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const IconTile(icon: LucideIcons.fileText, depth: ClayDepth.flat),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(report.title, style: text.titleSmall),
+                    Text(
+                      report.dateLabel,
+                      style: text.bodySmall?.copyWith(
+                        color: context.colors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    StatusLabel(
+                      status: report.status,
+                      text: report.statusText,
+                      wrap: true,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

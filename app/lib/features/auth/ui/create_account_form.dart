@@ -12,21 +12,15 @@ import '../../../theme/app_theme.dart';
 import '../../profile/providers/profile_form.dart';
 import '../../profile/ui/profile_fields.dart';
 import '../providers/sign_up_providers.dart';
+import 'auth_presentation.dart';
 
 class CreateAccountForm extends ConsumerWidget {
-  const CreateAccountForm({super.key, required this.onSignInInstead});
-
-  /// "Already have an account? Sign in".
-  final VoidCallback onSignInInstead;
+  const CreateAccountForm({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final SignUpState s = ref.watch(signUpProvider);
-    return _FormStep(
-      key: const ValueKey('form'),
-      state: s,
-      onSignInInstead: onSignInInstead,
-    );
+    return _FormStep(key: const ValueKey('form'), state: s);
   }
 }
 
@@ -35,14 +29,9 @@ class CreateAccountForm extends ConsumerWidget {
 // ---------------------------------------------------------------------------
 
 class _FormStep extends ConsumerStatefulWidget {
-  const _FormStep({
-    super.key,
-    required this.state,
-    required this.onSignInInstead,
-  });
+  const _FormStep({super.key, required this.state});
 
   final SignUpState state;
-  final VoidCallback onSignInInstead;
 
   @override
   ConsumerState<_FormStep> createState() => _FormStepState();
@@ -58,8 +47,11 @@ class _FormStepState extends ConsumerState<_FormStep> {
   late final TextEditingController _password = TextEditingController(
     text: widget.state.password,
   );
+  final TextEditingController _confirm = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
   bool _hidePassword = true;
-
+  bool _hideConfirm = true;
+  bool _healthStep = false;
   SignUpController get _n => ref.read(signUpProvider.notifier);
 
   @override
@@ -67,136 +59,221 @@ class _FormStepState extends ConsumerState<_FormStep> {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _confirm.dispose();
     super.dispose();
+  }
+
+  void _next() {
+    final s = widget.state;
+    if (!(_formKey.currentState?.validate() ?? false) ||
+        !s.passwordValid ||
+        _confirm.text != _password.text) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _healthStep = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final SignUpState s = widget.state;
-    final bool busy = s.pending;
-    final TextTheme text = Theme.of(context).textTheme;
-
+    final s = widget.state;
+    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppCard(
           depth: ClayDepth.raised,
-          child: Form(
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    key: const Key('signup-name'),
-                    controller: _name,
-                    enabled: !busy,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.name],
-                    validator: ProfileValidation.name,
-                    onChanged: _n.setName,
-                    decoration: const InputDecoration(
-                      labelText: 'Full name',
-                      prefixIcon: Icon(LucideIcons.user),
-                      errorMaxLines: 2,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                  TextFormField(
-                    key: const Key('signup-email'),
-                    controller: _email,
-                    enabled: !busy,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    autocorrect: false,
-                    autofillHints: const [AutofillHints.email],
-                    validator: ProfileValidation.email,
-                    onChanged: _n.setEmail,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(LucideIcons.mail),
-                      errorMaxLines: 2,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                  TextFormField(
-                    key: const Key('signup-password'),
-                    controller: _password,
-                    enabled: !busy,
-                    obscureText: _hidePassword,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.newPassword],
-                    onChanged: _n.setPassword,
-                    decoration: InputDecoration(
-                      labelText: 'Create a password',
-                      prefixIcon: const Icon(LucideIcons.lock),
-                      suffixIcon: IconButton(
-                        tooltip: _hidePassword
-                            ? 'Show password'
-                            : 'Hide password',
-                        onPressed: () =>
-                            setState(() => _hidePassword = !_hidePassword),
-                        icon: Icon(
-                          _hidePassword ? LucideIcons.eye : LucideIcons.eyeOff,
-                          size: AppSize.icon,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const AuthCardHeader(creatingAccount: true),
+              const SizedBox(height: AppSpace.lg),
+              Semantics(
+                header: true,
+                child: Text(
+                  _healthStep
+                      ? 'Step 2 of 2 — Health details & consent'
+                      : 'Step 1 of 2 — Account details',
+                  style: text.titleSmall,
+                ),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              LinearProgressIndicator(value: _healthStep ? 1 : 0.5),
+              const SizedBox(height: AppSpace.xl),
+              if (!_healthStep)
+                Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  child: AutofillGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextFormField(
+                          key: const Key('signup-name'),
+                          controller: _name,
+                          enabled: !s.pending,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.name],
+                          validator: ProfileValidation.name,
+                          onChanged: _n.setName,
+                          decoration: const InputDecoration(
+                            labelText: 'Full name',
+                            prefixIcon: Icon(LucideIcons.user),
+                            errorMaxLines: 2,
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: AppSpace.lg),
+                        TextFormField(
+                          key: const Key('signup-email'),
+                          controller: _email,
+                          enabled: !s.pending,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          autocorrect: false,
+                          autofillHints: const [AutofillHints.email],
+                          validator: ProfileValidation.email,
+                          onChanged: _n.setEmail,
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(LucideIcons.mail),
+                            errorMaxLines: 2,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.lg),
+                        TextFormField(
+                          key: const Key('signup-password'),
+                          controller: _password,
+                          enabled: !s.pending,
+                          obscureText: _hidePassword,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.newPassword],
+                          validator: (_) => s.passwordValid
+                              ? null
+                              : 'Meet the password requirements below.',
+                          onChanged: (value) {
+                            _n.setPassword(value);
+                            setState(() {});
+                          },
+                          decoration: InputDecoration(
+                            labelText: 'Create a password',
+                            prefixIcon: const Icon(LucideIcons.lock),
+                            suffixIcon: IconButton(
+                              tooltip: _hidePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              onPressed: () => setState(
+                                () => _hidePassword = !_hidePassword,
+                              ),
+                              icon: Icon(
+                                _hidePassword
+                                    ? LucideIcons.eye
+                                    : LucideIcons.eyeOff,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.sm),
+                        _PasswordChecklist(state: s),
+                        const SizedBox(height: AppSpace.lg),
+                        TextFormField(
+                          key: const Key('signup-confirm-password'),
+                          controller: _confirm,
+                          enabled: !s.pending,
+                          obscureText: _hideConfirm,
+                          textInputAction: TextInputAction.done,
+                          validator: (v) =>
+                              v == _password.text && (v ?? '').isNotEmpty
+                              ? null
+                              : 'Passwords must match.',
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'Confirm password',
+                            suffixIcon: IconButton(
+                              tooltip: _hideConfirm
+                                  ? 'Show confirmation'
+                                  : 'Hide confirmation',
+                              onPressed: () =>
+                                  setState(() => _hideConfirm = !_hideConfirm),
+                              icon: Icon(
+                                _hideConfirm
+                                    ? LucideIcons.eye
+                                    : LucideIcons.eyeOff,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_confirm.text.isNotEmpty)
+                          Text(
+                            _confirm.text == _password.text
+                                ? 'Passwords match'
+                                : 'Passwords do not match',
+                            style: text.bodySmall?.copyWith(
+                              color: _confirm.text == _password.text
+                                  ? context.colors.ok
+                                  : context.colors.error,
+                            ),
+                          ),
+                        const SizedBox(height: AppSpace.xl),
+                        MorphingAuthButton(
+                          key: const Key('signup-next'),
+                          label: 'Continue',
+                          loading: false,
+                          onPressed: _next,
+                        ),
+                      ],
                     ),
                   ),
+                )
+              else ...[
+                DateOfBirthField(
+                  key: const Key('signup-dob'),
+                  value: s.dateOfBirth,
+                  enabled: !s.pending,
+                  errorText: s.dateOfBirthError,
+                  onChanged: _n.setDateOfBirth,
+                ),
+                SexAtBirthField(
+                  value: s.sexAtBirth,
+                  enabled: !s.pending,
+                  onChanged: _n.setSexAtBirth,
+                ),
+                const SectionTitle('Consent'),
+                ConsentSwitches(
+                  terms: s.terms,
+                  healthData: s.healthData,
+                  enabled: !s.pending,
+                  onTermsChanged: _n.setTerms,
+                  onHealthDataChanged: _n.setHealthData,
+                ),
+                const SizedBox(height: AppSpace.xl),
+                MorphingAuthButton(
+                  label: 'Create account',
+                  loading: s.pending,
+                  onPressed: s.canSubmit && !s.pending ? _n.submit : null,
+                ),
+                if (!s.canSubmit) ...[
                   const SizedBox(height: AppSpace.md),
-                  _PasswordChecklist(state: s),
-                  const SizedBox(height: AppSpace.lg),
-                  DateOfBirthField(
-                    key: const Key('signup-dob'),
-                    value: s.dateOfBirth,
-                    enabled: !busy,
-                    errorText: s.dateOfBirthError,
-                    onChanged: _n.setDateOfBirth,
-                  ),
-                  SexAtBirthField(
-                    value: s.sexAtBirth,
-                    enabled: !busy,
-                    onChanged: _n.setSexAtBirth,
-                  ),
-                  const SectionTitle('Consent'),
-                  ConsentSwitches(
-                    terms: s.terms,
-                    healthData: s.healthData,
-                    enabled: !busy,
-                    onTermsChanged: _n.setTerms,
-                    onHealthDataChanged: _n.setHealthData,
-                  ),
-                  const SizedBox(height: AppSpace.xl),
-                  PrimaryButton(
-                    label: 'Create account',
-                    loading: busy,
-                    onPressed: s.canSubmit && !busy ? _n.submit : null,
-                  ),
-                  if (!s.canSubmit) ...[
-                    const SizedBox(height: AppSpace.md),
-                    Text(
-                      'Fill in every field and turn on both switches to '
-                      'continue.',
-                      textAlign: TextAlign.center,
-                      style: text.bodySmall?.copyWith(
-                        color: context.colors.muted,
-                      ),
+                  Text(
+                    'Fill in every field and turn on both switches to continue.',
+                    style: text.bodySmall?.copyWith(
+                      color: context.colors.muted,
                     ),
-                  ],
-                  const SizedBox(height: AppSpace.xs),
-                  LinkButton(
-                    label: 'Already have an account? Sign in',
-                    onPressed: busy ? null : widget.onSignInInstead,
                   ),
                 ],
-              ),
-            ),
+                LinkButton(
+                  label: 'Back',
+                  onPressed: s.pending
+                      ? null
+                      : () => setState(() => _healthStep = false),
+                ),
+              ],
+            ],
           ),
         ),
         if (s.error != null) ...[
           const SizedBox(height: AppSpace.lg),
-          _InlineError(message: s.error!),
+          _InlineError(message: authRecoveryMessage(s.error!)),
         ],
       ],
     );
@@ -214,6 +291,32 @@ class _PasswordChecklist extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Row(
+          children: [
+            for (int i = 0; i < 4; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color:
+                        i <
+                            [
+                              state.passwordLongEnough,
+                              state.passwordHasUppercase,
+                              state.passwordHasLowercase,
+                              state.passwordHasNumber,
+                            ].where((v) => v).length
+                        ? context.colors.ok
+                        : context.colors.outlineStrong,
+                    borderRadius: AppRadius.pill,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpace.xs),
         _Requirement(
           met: state.passwordLongEnough,
           text: '10 or more characters',

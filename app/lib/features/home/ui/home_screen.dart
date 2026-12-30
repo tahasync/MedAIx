@@ -464,13 +464,8 @@ ListRow _attentionRow(
   return ListRow(
     title: '${trend.marker} · $level',
     subtitle: subtitle,
-    leading: IconTile(
-      icon: switch (trend.direction) {
-        TrendDirection.rising => LucideIcons.trendingUp,
-        TrendDirection.falling => LucideIcons.trendingDown,
-        TrendDirection.stable => LucideIcons.minus,
-        TrendDirection.unavailable => LucideIcons.minus,
-      },
+    leading: const IconTile(
+      icon: LucideIcons.triangleAlert,
       depth: ClayDepth.flat,
     ),
     trailing: Icon(
@@ -606,7 +601,7 @@ class _HabitCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Habit score $score', style: text.titleLarge),
+              Text('Habit score $score%', style: text.titleLarge),
               const SizedBox(height: AppSpace.xxs),
               Text(
                 day.nextStep,

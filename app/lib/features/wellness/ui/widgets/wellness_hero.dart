@@ -88,39 +88,50 @@ class WellnessHero extends StatelessWidget {
         final bool stacked =
             constraints.maxWidth < 340 ||
             MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+        final action = onNextAction != null && actionLabel != null
+            ? PrimaryButton(
+                label: actionLabel!,
+                onPressed: onNextAction,
+                compact: !stacked,
+                expanded: stacked,
+              )
+            : null;
+        final header = Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ring,
+            const SizedBox(width: AppSpace.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  summary,
+                  if (!stacked && action != null) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    action,
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
         return AppCard(
           depth: ClayDepth.raised,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  ring,
-                  const SizedBox(width: AppSpace.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        summary,
-                        if (onNextAction != null && actionLabel != null) ...[
-                          const SizedBox(height: AppSpace.sm),
-                          AppChip(
-                            label: actionLabel!,
-                            semanticsLabel: actionLabel!,
-                            selected: true,
-                            showCheck: false,
-                            compact: true,
-                            tapHaptic: true,
-                            onTap: onNextAction,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (stacked) const SizedBox(height: AppSpace.lg),
+              if (constraints.maxWidth < 280 ||
+                  MediaQuery.textScalerOf(context).scale(1) >= 1.5) ...[
+                Align(alignment: Alignment.centerLeft, child: ring),
+                const SizedBox(height: AppSpace.md),
+                summary,
+              ] else
+                header,
+              if (stacked && action != null) ...[
+                const SizedBox(height: AppSpace.md),
+                action,
+              ],
+              const SizedBox(height: AppSpace.lg),
               disclaimer,
             ],
           ),

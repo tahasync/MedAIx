@@ -7,6 +7,7 @@ import 'package:tahasync_medaix/data/fake/fake_repositories.dart';
 import 'package:tahasync_medaix/features/auth/data/auth_gateway.dart';
 import 'package:tahasync_medaix/features/auth/providers/auth_providers.dart';
 import 'package:tahasync_medaix/features/auth/providers/sign_up_providers.dart';
+import 'package:tahasync_medaix/features/auth/ui/auth_presentation.dart';
 import 'package:tahasync_medaix/features/auth/ui/sign_in_screen.dart';
 import 'package:tahasync_medaix/features/onboarding/ui/onboarding_screen.dart';
 import 'package:tahasync_medaix/features/profile/providers/profile_form.dart';
@@ -29,8 +30,9 @@ class _RejectingGateway extends FakeAuthGateway {
   }
 }
 
-Finder _signInButton() => find.widgetWithText(FilledButton, 'Sign in');
-Finder _createButton() => find.widgetWithText(FilledButton, 'Create account');
+Finder _signInButton() => find.widgetWithText(MorphingAuthButton, 'Sign in');
+Finder _createButton() =>
+    find.widgetWithText(MorphingAuthButton, 'Create account');
 
 Finder _switch(String label) => find.byWidgetPredicate(
   (widget) => widget is AppSwitch && widget.label == label,
@@ -60,11 +62,17 @@ ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(SignInScreen)));
 
 bool _enabled(WidgetTester tester, Finder button) =>
-    tester.widget<FilledButton>(button).onPressed != null;
+    tester.widget<MorphingAuthButton>(button).onPressed != null;
 
 Future<void> _openCreateAccount(WidgetTester tester) async {
-  await _tap(tester, find.text('New here? Create an account'));
-  expect(find.text('Create your account'), findsOneWidget);
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(AuthModeSwitcher),
+      matching: find.text('Create account'),
+    ),
+  );
+  expect(find.text('Step 1 of 2 — Account details'), findsOneWidget);
 }
 
 /// Fills the six required items of Screen 1 (date of birth through the
@@ -79,6 +87,11 @@ Future<void> _fillScreenOne(WidgetTester tester) async {
     find.byKey(const Key('signup-password')),
     'Strong-pass1',
   );
+  await tester.enterText(
+    find.byKey(const Key('signup-confirm-password')),
+    'Strong-pass1',
+  );
+  await _tap(tester, find.byKey(const Key('signup-next')));
   _container(
     tester,
   ).read(signUpProvider.notifier).setDateOfBirth(DateTime(1990, 5, 14));
@@ -113,13 +126,18 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openCreateAccount(tester);
-    expect(find.text('Step 1 of 3 · Takes about 90 seconds.'), findsOneWidget);
-    expect(_createButton(), findsOneWidget);
-    expect(find.text('Already have an account? Sign in'), findsOneWidget);
+    expect(find.text('Step 1 of 2 — Account details'), findsOneWidget);
+    expect(find.byKey(const Key('signup-next')), findsOneWidget);
     // Google sign-in belongs to the sign-in mode only.
     expect(find.text('Continue with Google'), findsNothing);
 
-    await _tap(tester, find.text('Already have an account? Sign in'));
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(AuthModeSwitcher),
+        matching: find.text('Sign in'),
+      ),
+    );
     expect(find.text('Welcome back'), findsOneWidget);
   });
 
@@ -170,8 +188,7 @@ void main() {
     expect(gateway.signInCalls, 1);
     expect(
       find.text(
-        'That email or password is incorrect. Nothing has changed on your '
-        'account.',
+        'That email or password is incorrect. Check your email and password, then try again.',
       ),
       findsOneWidget,
     );
@@ -235,33 +252,55 @@ void main() {
       await tester.pumpAndSettle();
       await _openCreateAccount(tester);
 
-      expect(_enabled(tester, _createButton()), isFalse);
-      expect(
-        find.text('Fill in every field and turn on both switches to continue.'),
-        findsOneWidget,
-      );
-      // Consent switches are never pre-ticked.
-      for (final label in const [
-        'Agree to the Terms and Privacy Policy',
-        'Agree to health data processing',
-      ]) {
-        await _reveal(tester, _switch(label));
-        expect(tester.widget<AppSwitch>(_switch(label)).value, isFalse);
-      }
-      expect(find.text(kTermsConsentText), findsOneWidget);
-      expect(find.text(kHealthConsentText), findsOneWidget);
-      expect(find.text('Terms'), findsOneWidget);
-      expect(find.text('Privacy Policy'), findsOneWidget);
-
       await _fillScreenOne(tester);
       await _reveal(tester, _createButton());
       expect(_enabled(tester, _createButton()), isTrue);
-
-      // Turning a consent off disables it again.
       await _tap(tester, _switch('Agree to health data processing'));
-      await _reveal(tester, _createButton());
       expect(_enabled(tester, _createButton()), isFalse);
     });
+
+    testWidgets(
+      'account details require matching passwords and back preserves fields',
+      (tester) async {
+        await usePhone(tester);
+        await tester.pumpWidget(
+          testApp(overrides: fakeOverrides(session: null)),
+        );
+        await tester.pumpAndSettle();
+        await _openCreateAccount(tester);
+        await tester.enterText(
+          find.byKey(const Key('signup-name')),
+          'Ada Lovelace',
+        );
+        await tester.enterText(
+          find.byKey(const Key('signup-email')),
+          'ada@example.com',
+        );
+        await tester.enterText(
+          find.byKey(const Key('signup-password')),
+          'Strong-pass1',
+        );
+        await tester.enterText(
+          find.byKey(const Key('signup-confirm-password')),
+          'Different1',
+        );
+        await _tap(tester, find.byKey(const Key('signup-next')));
+        expect(find.text('Passwords must match.'), findsOneWidget);
+        expect(find.text('Step 1 of 2 — Account details'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('signup-confirm-password')),
+          'Strong-pass1',
+        );
+        await _tap(tester, find.byKey(const Key('signup-next')));
+        expect(
+          find.text('Step 2 of 2 — Health details & consent'),
+          findsOneWidget,
+        );
+        await _tap(tester, find.text('Back'));
+        expect(find.text('Step 1 of 2 — Account details'), findsOneWidget);
+        expect(_container(tester).read(signUpProvider).name, 'Ada Lovelace');
+      },
+    );
 
     testWidgets('name and password rules show as checks', (tester) async {
       await usePhone(tester);
@@ -316,6 +355,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openCreateAccount(tester);
 
+      await _fillScreenOne(tester);
       final DateTime now = DateTime.now();
       final SignUpController controller = _container(
         tester,
@@ -340,6 +380,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openCreateAccount(tester);
 
+      await _fillScreenOne(tester);
       await _tap(tester, find.byKey(const Key('signup-dob')));
       expect(find.byType(DatePickerDialog), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
@@ -408,9 +449,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await _tap(tester, find.text('New here? Create an account'));
-      await _reveal(tester, _createButton());
-      expect(_createButton(), findsOneWidget);
+      await _openCreateAccount(tester);
+      await _reveal(tester, find.byKey(const Key('signup-next')));
+      expect(find.byKey(const Key('signup-next')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

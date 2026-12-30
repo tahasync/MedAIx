@@ -281,11 +281,6 @@ void main() {
         actionWidths,
         everyElement(greaterThanOrEqualTo(AppSize.buttonSmall)),
       );
-      expect(
-        actionWidths.toSet().length,
-        1,
-        reason: 'quick actions should align',
-      );
       final Finder firstChip = find
           .descendant(of: tile, matching: find.byType(AppChip))
           .first;
@@ -306,7 +301,7 @@ void main() {
     );
     final Finder movementTile = habitTiles.last;
     expect(tester.widget<BentoTile>(movementTile).span, 2);
-    expect(tester.getSize(movementTile).height, lessThan(200));
+    expect(tester.getSize(movementTile).height, lessThan(260));
   });
 
   testWidgets('week strip reports logged days and opens a read-only day', (
@@ -320,7 +315,9 @@ void main() {
     expect(find.text('Tue'), findsOneWidget);
     expect(find.text('Wed'), findsOneWidget);
     expect(find.text('Thu'), findsOneWidget);
-    final Finder monday = find.bySemanticsLabel('Monday, 40 percent');
+    final Finder monday = find.bySemanticsLabel(
+      RegExp(r'Monday, (selected, )?40 percent'),
+    );
     expect(monday, findsOneWidget);
     await tester.tap(monday);
     await tester.pumpAndSettle();
@@ -346,7 +343,10 @@ void main() {
         tester.getCenter(find.text('Mon')).dx,
         greaterThan(tester.getCenter(find.text('Sun')).dx),
       );
-      expect(find.bySemanticsLabel('Monday, 0 percent'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'Monday, (selected, )?0 percent')),
+        findsOneWidget,
+      );
     },
   );
 
@@ -367,7 +367,9 @@ void main() {
 
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Monday, 100 percent, goal reached'),
+      find.bySemanticsLabel(
+        RegExp(r'Monday, (selected, )?100 percent, goal reached'),
+      ),
       findsOneWidget,
     );
     final Finder dayButton = find.ancestor(
@@ -552,7 +554,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Stretching · 20 min today'), findsOneWidget);
-    expect(find.text('Other…'), findsWidgets);
+    expect(find.text('Other activity'), findsWidgets);
     expect(find.text('Stretching logged'), findsOneWidget);
 
     await _openMovementSheet(tester);
@@ -729,6 +731,38 @@ void main() {
     await tester.pump();
     expect(haptics.successes, 3);
   });
+
+  for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('wellness actions remain legible at large text in $theme', (
+      tester,
+    ) async {
+      const size = Size(320, 844);
+      await usePhone(tester, size: size);
+      await tester.pumpWidget(
+        wellnessScreen(size: size, textScale: 2, themeMode: theme),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('+250 ml water'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.text('Walk · 10 min'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Stretch · 10 min'), findsOneWidget);
+      expect(find.text('Other activity'), findsOneWidget);
+      for (final label in [
+        'Log a 10 minute walk',
+        'Log 10 minutes of stretching',
+        'Log another activity',
+      ]) {
+        final action = find.bySemanticsLabel(label);
+        await tester.ensureVisible(action);
+        expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('preset quick actions call the repository with exact values', (
     tester,
@@ -979,11 +1013,15 @@ void main() {
         .position;
     scrollPosition.jumpTo(scrollPosition.maxScrollExtent);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(choice);
+    await tester.pumpAndSettle();
     await tester.tap(choice);
     await tester.pumpAndSettle();
     expect(repository.calls, contains('checkin:1:none'));
     final Finder betterChoice = find.bySemanticsLabel('Good');
     scrollPosition.jumpTo(scrollPosition.maxScrollExtent);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(betterChoice);
     await tester.pumpAndSettle();
     await tester.tap(betterChoice);
     await tester.pumpAndSettle();

@@ -226,7 +226,7 @@ def api_docs_options(environment: str) -> dict[str, str | None]:
 
 app = FastAPI(
     title="MedAIx API",
-    version="0.1.7",
+    version="0.2.6",
     description="Clinical decision-support API for MedAIx.",
     **api_docs_options(os.getenv("ENV", "")),
 )
