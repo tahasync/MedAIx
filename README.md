@@ -14,8 +14,8 @@ remain outside the Sprint 6 release.
 > **Next milestone: Sprint 7 (Wk 13–14) — Buffer and Hardening.** Sprints 1–6 are complete; see
 > [`docs/roadmap.md`](docs/roadmap.md) for team ownership, completed work and remaining sprints.
 >
-> **Android version:** `0.2.3+14` — release tag `v0.2.3`.
-> See [`release-notes/v0.2.3.md`](release-notes/v0.2.3.md) and
+> **Android version:** `0.2.4+15` — release tag `v0.2.4`.
+> See [`release-notes/v0.2.4.md`](release-notes/v0.2.4.md) and
 > [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Live

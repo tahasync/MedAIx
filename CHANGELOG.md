@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.4 — 2026-12-30
+
+- Keep informational Dart lint findings visible in CI without failing the
+  build. Warnings and errors still fail analysis.
+- Rebuild the Android release with the corrected analysis gate.
+
+See [`release-notes/v0.2.4.md`](release-notes/v0.2.4.md) for the user-facing
+release notes.
+
 ## 0.2.3 — 2026-12-22
 
 - Add Android hydration and Wellness Hub widgets with quick actions and offline

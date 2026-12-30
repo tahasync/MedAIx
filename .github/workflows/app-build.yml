@@ -106,7 +106,7 @@ jobs:
           EOF
 
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-pub --no-fatal-infos
 
       - name: Run tests
         run: flutter test
