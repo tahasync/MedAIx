@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.5
+
+- Refresh Android wellness widgets with branded surfaces, metric icons and quick actions.
+- Center adaptive launcher icons within the Android safe zone.
+- Align biomarker range markers and improve plain-language report summaries.
+- Refine wellness cards, fasting time controls and bottom navigation clearance.
+- Keep widget snapshots in sync with the active account and app lifecycle.
+- Resolve Flutter analyzer findings and update related tests.
+
+See [release notes](release-notes/v0.2.5.md).
+
 ## 0.2.4 — 2026-12-30
 
 - Keep informational Dart lint findings visible in CI without failing the

@@ -99,13 +99,29 @@ class HabitTile extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         Text(
           value,
+          maxLines: equalActions ? 1 : null,
+          overflow: equalActions ? TextOverflow.ellipsis : null,
           style: value.length > 20 ? text.titleMedium : text.titleLarge,
         ),
         if (detail.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs),
-          Text(detail, style: text.bodySmall?.copyWith(color: c.muted)),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: equalActions
+                  ? MediaQuery.textScalerOf(
+                          context,
+                        ).scale(text.bodySmall?.fontSize ?? 12) *
+                        (text.bodySmall?.height ?? 1.3) *
+                        2
+                  : 0,
+            ),
+            child: Text(
+              detail,
+              style: text.bodySmall?.copyWith(color: c.muted),
+            ),
+          ),
         ],
-        if (fluidLimit) ...[
+        if (fluidLimit && !equalActions) ...[
           const SizedBox(height: AppSpace.xs),
           Text(
             'Your care plan sets a fluid limit.',
@@ -121,7 +137,11 @@ class HabitTile extends StatelessWidget {
             fillColor: accent?.ink,
           ),
         ],
-        if (goalReached) ...[
+        if (progress == null && equalActions) ...[
+          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSize.wellnessProgressBar),
+        ],
+        if (goalReached && !equalActions) ...[
           const SizedBox(height: AppSpace.sm),
           if (accent == null)
             const StatusLabel(status: ValueStatus.ok, text: 'Goal reached')
@@ -156,6 +176,17 @@ class HabitTile extends StatelessWidget {
           equalWidth: equalActions,
           fixedWidth: 64,
         ),
+        if (fluidLimit && equalActions) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            'Your care plan sets a fluid limit.',
+            style: text.bodySmall?.copyWith(color: c.muted),
+          ),
+        ],
+        if (goalReached && equalActions) ...[
+          const SizedBox(height: AppSpace.sm),
+          const StatusLabel(status: ValueStatus.ok, text: 'Goal reached'),
+        ],
       ],
     );
   }

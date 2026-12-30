@@ -5,17 +5,18 @@ values and track daily wellness. The Sprint 6 build includes report upload and
 OCR, glossary-based explanations, account profiles, numeric trends, and wellness
 logging.
 
-Version 0.2.3 adds Android wellness widgets, expands optional Health Connect
-sync to sleep and workouts, and improves report explanations, charts, settings
-and navigation. Widget actions can be queued while offline and synced later.
+Version 0.2.5 refreshes Android wellness widgets and launcher icons, improves
+report gauges and explanations, and polishes wellness, settings and navigation.
+Optional Health Connect sync includes sleep and workouts. Widget actions can be
+queued while offline and synced later.
 Later roadmap features such as medicine scanning, doctor matching and QR sharing
 remain outside the Sprint 6 release.
 
 > **Next milestone: Sprint 7 (Wk 13–14) — Buffer and Hardening.** Sprints 1–6 are complete; see
 > [`docs/roadmap.md`](docs/roadmap.md) for team ownership, completed work and remaining sprints.
 >
-> **Android version:** `0.2.4+15` — release tag `v0.2.4`.
-> See [`release-notes/v0.2.4.md`](release-notes/v0.2.4.md) and
+> **Android version:** `0.2.5+16` — release tag `v0.2.5`.
+> See [`release-notes/v0.2.5.md`](release-notes/v0.2.5.md) and
 > [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Live

@@ -174,12 +174,15 @@ class HealthConnectRepository {
   Future<HealthConnectStatus> status() async {
     final HealthConnectAvailability availability = await bridge
         .checkAvailability();
-    if (availability == HealthConnectAvailability.installRequired)
+    if (availability == HealthConnectAvailability.installRequired) {
       return HealthConnectStatus.installRequired;
-    if (availability == HealthConnectAvailability.unavailable)
+    }
+    if (availability == HealthConnectAvailability.unavailable) {
       return HealthConnectStatus.unavailable;
-    if (availability == HealthConnectAvailability.unsupported)
+    }
+    if (availability == HealthConnectAvailability.unsupported) {
       return HealthConnectStatus.unsupported;
+    }
     if (!await store.isEnabled(userId)) return HealthConnectStatus.disconnected;
     if (!await bridge.hasStepsReadPermission()) {
       await store.setEnabled(userId, false);
@@ -191,12 +194,15 @@ class HealthConnectRepository {
   Future<HealthConnectStatus> connect() async {
     final HealthConnectAvailability availability = await bridge
         .checkAvailability();
-    if (availability == HealthConnectAvailability.installRequired)
+    if (availability == HealthConnectAvailability.installRequired) {
       return HealthConnectStatus.installRequired;
-    if (availability == HealthConnectAvailability.unavailable)
+    }
+    if (availability == HealthConnectAvailability.unavailable) {
       return HealthConnectStatus.unavailable;
-    if (availability == HealthConnectAvailability.unsupported)
+    }
+    if (availability == HealthConnectAvailability.unsupported) {
       return HealthConnectStatus.unsupported;
+    }
     final bool requested = await bridge.requestReadPermissions();
     if (!requested || !await bridge.hasStepsReadPermission()) {
       await store.setEnabled(userId, false);
@@ -212,8 +218,10 @@ class HealthConnectRepository {
 
   Future<bool> syncIfDue({bool force = false}) async {
     if (!await store.isEnabled(userId) ||
-        await bridge.checkAvailability() != HealthConnectAvailability.available)
+        await bridge.checkAvailability() !=
+            HealthConnectAvailability.available) {
       return false;
+    }
     final bool stepsAllowed = await bridge.hasStepsReadPermission();
     final bool sleepAllowed = await bridge.hasSleepReadPermission();
     final bool workoutsAllowed = await bridge.hasWorkoutReadPermission();
@@ -222,8 +230,9 @@ class HealthConnectRepository {
     final DateTime? previousAttempt = await store.lastSyncAttempt(userId);
     if (!force &&
         previousAttempt != null &&
-        now.toUtc().difference(previousAttempt) < minimumSyncInterval)
+        now.toUtc().difference(previousAttempt) < minimumSyncInterval) {
       return false;
+    }
     await store.setLastSyncAttempt(userId, now);
     final int offset = now.timeZoneOffset.inMinutes;
     final String day = _formatDay(now);
@@ -233,10 +242,11 @@ class HealthConnectRepository {
         DateTime(now.year, now.month, now.day),
         now,
       );
-      if (total < 0 || total > 100000)
+      if (total < 0 || total > 100000) {
         throw const FormatException(
           'The daily step total is outside the allowed range.',
         );
+      }
       await api.replaceImportedSteps(
         day: day,
         steps: total,
@@ -356,18 +366,22 @@ class HealthConnectRepository {
   ]) {
     final String source = '$sourceName $sourceId ${deviceModel ?? ''}'
         .toLowerCase();
-    if (source.contains('samsung') || source.contains('galaxy'))
+    if (source.contains('samsung') || source.contains('galaxy')) {
       return 'Watch · Samsung Health';
+    }
     if (source.contains('fitbit')) return 'Watch · Fitbit';
-    if (source.contains('pixel watch') || source.contains('pixel_watch'))
+    if (source.contains('pixel watch') || source.contains('pixel_watch')) {
       return 'Watch · Pixel Watch';
+    }
     if (source.contains('garmin')) return 'Watch · Garmin Connect';
-    if (source.contains('wear os') || source.contains('wearos'))
+    if (source.contains('wear os') || source.contains('wearos')) {
       return 'Watch · Wear OS';
+    }
     if (source.contains('google fit') ||
         source.contains('googlefit') ||
-        source.contains('com.google.android.apps.fitness'))
+        source.contains('com.google.android.apps.fitness')) {
       return 'Google Fit';
+    }
     if (sourceName.isNotEmpty || sourceId.isNotEmpty) return 'Health Connect';
     return null;
   }
@@ -448,8 +462,9 @@ class HealthPackageBridge implements HealthConnectBridge {
     DateTime start,
     DateTime end,
   ) async {
-    if (!_isAndroid() || !await hasSleepReadPermission())
+    if (!_isAndroid() || !await hasSleepReadPermission()) {
       return <HealthInterval>[];
+    }
     final points = await _health.getHealthDataFromTypes(
       types: <HealthDataType>[HealthDataType.SLEEP_SESSION],
       startTime: start,
@@ -473,8 +488,9 @@ class HealthPackageBridge implements HealthConnectBridge {
     DateTime start,
     DateTime end,
   ) async {
-    if (!_isAndroid() || !await hasWorkoutReadPermission())
+    if (!_isAndroid() || !await hasWorkoutReadPermission()) {
       return <ImportedWorkout>[];
+    }
     final points = await _health.getHealthDataFromTypes(
       types: <HealthDataType>[HealthDataType.WORKOUT],
       startTime: start,
@@ -497,22 +513,26 @@ class HealthPackageBridge implements HealthConnectBridge {
   }
 
   static String mapWorkoutType(String type) {
-    if (type == 'WALKING' || type == 'HIKING' || type == 'WALKING_TREADMILL')
+    if (type == 'WALKING' || type == 'HIKING' || type == 'WALKING_TREADMILL') {
       return 'Walk';
+    }
     if (type == 'RUNNING' || type == 'RUNNING_TREADMILL') return 'Run';
     if (type == 'BIKING' ||
         type == 'BIKING_STATIONARY' ||
-        type == 'HAND_CYCLING')
+        type == 'HAND_CYCLING') {
       return 'Cycling';
+    }
     if (type.contains('STRENGTH') ||
         type == 'WEIGHTLIFTING' ||
-        type == 'CALISTHENICS')
+        type == 'CALISTHENICS') {
       return 'Strength';
+    }
     if (type == 'YOGA' ||
         type == 'PILATES' ||
         type == 'TAI_CHI' ||
-        type == 'MIND_AND_BODY')
+        type == 'MIND_AND_BODY') {
       return 'Yoga';
+    }
     return 'Workout';
   }
 

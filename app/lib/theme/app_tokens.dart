@@ -114,7 +114,7 @@ abstract final class AppSize {
 
   /// Bottom padding every scroll view adds so content clears the nav
   /// (mockup `padding-bottom: 110px`).
-  static const double navClearance = navInset + navHeight + 32;
+  static const double navClearance = navHeight + navInset * 2 + 28;
 
   /// Quick-action tile and icon tile.
   static const double tile = 92;

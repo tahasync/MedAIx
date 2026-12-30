@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/widgets.dart';
-import '../../auth/providers/auth_providers.dart';
 import '../../../theme/app_theme.dart';
+import '../../auth/providers/auth_providers.dart';
 import '../data/health_connect_repository.dart';
 import '../data/wellness_widget_service.dart';
 import '../providers/health_connect_providers.dart';
@@ -124,8 +124,9 @@ class _HealthConnectSettingsCardState
       await ref.read(healthConnectRepositoryProvider).deleteImportedSteps();
       ref.invalidate(wellnessProvider);
       ref.invalidate(wellnessWeekProvider);
-      if (mounted)
+      if (mounted) {
         showToast(context, 'Imported Health Connect data was deleted.');
+      }
     } on Object {
       if (mounted) showToast(context, 'Could not delete imported data.');
     } finally {

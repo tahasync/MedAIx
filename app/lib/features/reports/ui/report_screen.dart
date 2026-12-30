@@ -197,11 +197,12 @@ class _ReportBody extends StatelessWidget {
         .where((line) => !line.trimLeft().startsWith('-'))
         .join('\n')
         .trim();
-    final String plain = sourcePlain.isNotEmpty
+    final String plain = report.values.isEmpty
         ? sourcePlain
-        : report.values.isEmpty
-        ? sourcePlain
-        : _reportFindings(report);
+        : [
+            if (sourcePlain.isNotEmpty) sourcePlain,
+            _reportFindings(report),
+          ].join('\n\n');
     final int valuesRead = report.valuesRead ?? report.values.length;
     final String dateSource = report.dateSource == 'report'
         ? 'From the report'
@@ -506,7 +507,7 @@ class _ValueCard extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             CardTag(
               icon: LucideIcons.info,
-              label: 'Unit normalized from scan',
+              label: 'Unit corrected from the scan',
               color: c.muted,
             ),
           ],
@@ -563,12 +564,22 @@ class _OriginalCard extends StatelessWidget {
 
 String _reportFindings(LabReport report) {
   final List<ReportValue> attention = report.values
-      .where((value) => severityStatus(value.statusText) != ValueStatus.ok)
+      .where(
+        (value) =>
+            severityStatus(value.statusText) == ValueStatus.warn ||
+            severityStatus(value.statusText) == ValueStatus.error,
+      )
       .toList();
-  final int inRange = report.values.length - attention.length;
+  final int inRange = report.values
+      .where((value) => severityStatus(value.statusText) == ValueStatus.ok)
+      .length;
+  final int unrated = report.values.length - attention.length - inRange;
   final String start = 'We read ${report.values.length} measurements. ';
+  final String unratedText = unrated == 0
+      ? ''
+      : ' $unrated could not be compared with a reference range.';
   if (attention.isEmpty) {
-    return '${start}All were within the printed reference ranges. Compare the values with the original report.';
+    return '$start$inRange were within the printed reference ranges.$unratedText Compare the values with the original report.';
   }
   final String flagged = attention
       .take(3)
@@ -580,7 +591,7 @@ String _reportFindings(LabReport report) {
   final String inRangeText = inRange == 0
       ? ''
       : ' $inRange ${inRange == 1 ? 'measurement was' : 'measurements were'} within the printed ranges.';
-  return '$start${attention.length} ${attention.length == 1 ? 'was' : 'were'} outside the printed reference range: $flagged.$inRangeText Check these values against the original report; this is not a diagnosis.';
+  return '$start${attention.length} ${attention.length == 1 ? 'was' : 'were'} outside the printed reference range: $flagged.$inRangeText$unratedText Check these values against the original report; this is not a diagnosis.';
 }
 
 String _rangeComparison(ReportValue value) {

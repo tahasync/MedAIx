@@ -11,5 +11,14 @@
     <color name="medaix_widget_surface">#F7EFF8</color>
     <color name="medaix_widget_text">#182346</color>
     <color name="medaix_widget_muted">#625D70</color>
-    <color name="medaix_widget_track">#DCCFE0</color>
+    <color name="medaix_widget_track">#E5DCE8</color>
+    <color name="medaix_widget_border">#E2D6E6</color>
+    <color name="medaix_widget_action">#EFE8F1</color>
+    <color name="medaix_widget_primary">#182346</color>
+    <color name="medaix_widget_primary_text">#FFFFFF</color>
+    <color name="medaix_widget_ripple">#33E6B8DC</color>
+    <color name="medaix_widget_stat_water">#DFE8F5</color>
+    <color name="medaix_widget_stat_steps">#DCEDE5</color>
+    <color name="medaix_widget_stat_sleep">#E9DDF1</color>
+    <color name="medaix_widget_stat_movement">#F3DED4</color>
 </resources>

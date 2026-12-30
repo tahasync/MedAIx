@@ -1,4 +1,1 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/medaix_lavender" />
-    <corners android:radius="16dp" />
-</shape>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/medaix_widget_ripple"><item android:drawable="@drawable/widget_action_primary_shape"/></ripple>

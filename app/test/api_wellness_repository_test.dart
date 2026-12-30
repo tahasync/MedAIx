@@ -35,7 +35,7 @@ void main() {
 
     test('widget snapshot serializes the live wellness fields', () {
       final Map<String, Object> snapshot = wellnessWidgetSnapshot(
-        WellnessDay(
+        const WellnessDay(
           waterMl: 750,
           waterGoalMl: 2000,
           steps: 4200,
@@ -54,9 +54,7 @@ void main() {
         'steps': 4200,
         'stepsGoal': 6000,
         'sleepMinutes': 435,
-        'sleepGoalMinutes': 480,
         'exerciseMinutes': 20,
-        'exerciseGoalMinutes': 30,
         'habitScore': 63,
         'lastSyncedLabel': 'Watch · Garmin Connect',
       });

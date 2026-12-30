@@ -2,6 +2,8 @@
 /// Reminder switches (mockup `reminders`), persisted on this device.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -89,12 +91,15 @@ class RemindersScreen extends ConsumerWidget {
                                 .toList(),
                             onChanged: value.water
                                 ? (hours) {
-                                    if (hours != null)
-                                      controller.save(
-                                        value.copyWith(
-                                          waterIntervalHours: hours,
+                                    if (hours != null) {
+                                      unawaited(
+                                        controller.save(
+                                          value.copyWith(
+                                            waterIntervalHours: hours,
+                                          ),
                                         ),
                                       );
+                                    }
                                   }
                                 : null,
                           ),

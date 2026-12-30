@@ -32,7 +32,7 @@ class MedAIxWellnessHubWidgetProvider : HomeWidgetProvider() {
             val sleepValue = if (sleep <= 0) "Not logged" else if (sleepMinutes == 0) "${numberFormat.format(sleepHours)} h" else "${numberFormat.format(sleepHours)} h ${numberFormat.format(sleepMinutes)} m"
             views.setTextViewText(R.id.wellness_hub_score, "$score% today")
             views.setProgressBar(R.id.wellness_hub_progress, 100, score, false)
-            views.setTextViewText(R.id.wellness_hub_source, if (source.isBlank()) "Today · Local tracking" else "Synced · $source")
+            views.setTextViewText(R.id.wellness_hub_source, if (source.isBlank()) "Phone" else source)
             views.setTextViewText(R.id.wellness_hub_water, "${numberFormat.format(water)} ml")
             views.setTextViewText(R.id.wellness_hub_steps, numberFormat.format(steps))
             views.setTextViewText(R.id.wellness_hub_sleep, sleepValue)

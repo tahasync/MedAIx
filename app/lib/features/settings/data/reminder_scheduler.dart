@@ -3,8 +3,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'settings_repository.dart';
 import '../../wellness/data/fasting_store.dart';
+import 'settings_repository.dart';
 
 List<int> hydrationReminderMinutes(
   ReminderSettings settings, {

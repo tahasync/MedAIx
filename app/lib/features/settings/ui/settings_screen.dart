@@ -635,11 +635,6 @@ class _FastingTimesDialogState extends State<_FastingTimesDialog> {
     );
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
   Future<void> _pick(bool start) async {
     final TimeOfDay? value = await showTimePicker(
       context: context,
@@ -706,8 +701,12 @@ class _FastingTimesDialogState extends State<_FastingTimesDialog> {
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Cancel'),
       ),
+      const SizedBox(width: 12),
       FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: context.colors.primary),
+        style: FilledButton.styleFrom(
+          backgroundColor: Brand.navy,
+          foregroundColor: Brand.white,
+        ),
         onPressed: _save,
         child: const Text('Save'),
       ),
@@ -775,7 +774,7 @@ class _TimePickerRow extends StatelessWidget {
             ),
           ),
           Icon(
-            Icons.edit_outlined,
+            Icons.chevron_right,
             size: AppSize.iconSmall,
             color: context.colors.muted,
           ),

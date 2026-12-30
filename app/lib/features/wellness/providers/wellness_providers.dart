@@ -92,10 +92,14 @@ class WellnessController extends AsyncNotifier<WellnessDay> {
   Future<void> _refreshWidget(WellnessDay day) async {
     if (kIsWeb || !Platform.isAndroid) return;
     final String? userId = ref.read(authControllerProvider)?.userId;
-    final String? source = userId == null
-        ? null
-        : await SharedPreferencesHealthConnectStore().sourceLabel(userId);
-    await WellnessWidgetService.refresh(day, sourceLabel: source);
+    if (userId == null) return;
+    final String? source = await SharedPreferencesHealthConnectStore()
+        .sourceLabel(userId);
+    await WellnessWidgetService.refresh(
+      day,
+      userId: userId,
+      sourceLabel: source,
+    );
   }
 }
 

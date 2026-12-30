@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/features.dart';
+import '../../auth/providers/auth_providers.dart';
 import '../data/health_connect_repository.dart';
 import '../data/wellness_widget_service.dart';
-import '../../auth/providers/auth_providers.dart';
 import '../providers/health_connect_providers.dart';
 import '../providers/wellness_providers.dart';
 
@@ -40,7 +40,13 @@ class _HealthConnectForegroundSyncState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_syncIfEnabled());
+    if (state == AppLifecycleState.resumed) {
+      if (ref.read(authControllerProvider) != null) {
+        unawaited(ref.read(wellnessProvider.notifier).refresh());
+        ref.invalidate(wellnessWeekProvider);
+      }
+      unawaited(_syncIfEnabled());
+    }
   }
 
   void _startIfEnabled() {

@@ -3,6 +3,16 @@
     <!-- Dark launch splash: Ink from the brand palette. -->
     <color name="splash_background">#0E0D15</color>
     <color name="ic_launcher_background">#182346</color>
-    <color name="medaix_widget_surface">#182346</color>
-    <color name="medaix_widget_text">#FFFFFF</color>
+    <color name="medaix_widget_surface">#202033</color>
+    <color name="medaix_widget_text">#F1EEF4</color>
+    <color name="medaix_widget_muted">#C6BED0</color>
+    <color name="medaix_widget_track">#2A293C</color>
+    <color name="medaix_widget_border">#383750</color>
+    <color name="medaix_widget_action">#2A293C</color>
+    <color name="medaix_widget_primary">#E6B8DC</color>
+    <color name="medaix_widget_primary_text">#182346</color>
+    <color name="medaix_widget_stat_water">#26354D</color>
+    <color name="medaix_widget_stat_steps">#253C36</color>
+    <color name="medaix_widget_stat_sleep">#392E47</color>
+    <color name="medaix_widget_stat_movement">#45322E</color>
 </resources>

@@ -39,7 +39,7 @@ ADAPTIVE = {
 # Android launchers can mask adaptive icons to circles and squircles. Keep the
 # complete four-way mark inside the central safe area instead of letting the
 # artwork touch the adaptive canvas edge.
-ADAPTIVE_MARK_SCALE = 0.78
+ADAPTIVE_MARK_SCALE = 0.55
 LAUNCH_DP = 128
 LAUNCH_ANDROID = {
     "drawable-mdpi": LAUNCH_DP,
@@ -102,15 +102,32 @@ def _monochrome(foreground: Image.Image, size: int) -> Image.Image:
 
 
 def _fit_adaptive_mark(mark: Image.Image, size: int) -> Image.Image:
-    """Center the launcher symbol inside the adaptive icon safe zone."""
-    artwork_size = max(1, round(size * ADAPTIVE_MARK_SCALE))
-    artwork = _resize(mark, artwork_size)
+    """Fit the visible artwork, including its tips, inside the safe zone."""
+    bounds = mark.getbbox()
+    if bounds is None:
+        raise ValueError("Launcher mark is empty")
+    artwork = mark.crop(bounds)
+    scale = size * ADAPTIVE_MARK_SCALE / max(artwork.size)
+    artwork = artwork.resize(
+        (max(1, round(artwork.width * scale)), max(1, round(artwork.height * scale))),
+        Image.Resampling.LANCZOS,
+    )
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     canvas.alpha_composite(
         artwork,
-        ((size - artwork_size) // 2, (size - artwork_size) // 2),
+        ((size - artwork.width) // 2, (size - artwork.height) // 2),
     )
     return canvas
+
+
+def _white_and_lavender(mark: Image.Image) -> Image.Image:
+    """Convert the navy ribbon to white for the navy adaptive background."""
+    out = Image.new("RGBA", mark.size)
+    out.putdata([
+        (255, 255, 255, a) if r + g + b < 300 else (230, 184, 220, a)
+        for r, g, b, a in mark.getdata()
+    ])
+    return out
 
 
 def main() -> None:
@@ -119,6 +136,7 @@ def main() -> None:
 
     icon = _open("medaix-launcher-icon-1024.png")
     foreground = _open("medaix-launcher-foreground-1024.png")
+    adaptive = _white_and_lavender(foreground)
     mark_light = _open("medaix-mark-512.png")
     mark_dark = _open("medaix-mark-dark-512.png")
     lockup = _open("medaix-lockup.png")
@@ -131,8 +149,9 @@ def main() -> None:
 
     for folder, px in ADAPTIVE.items():
         _save(Image.new("RGBA", (px, px), NAVY), android / folder / "ic_launcher_background.png")
-        _save(_fit_adaptive_mark(foreground, px), android / folder / "ic_launcher_foreground.png")
-        _save(_monochrome(foreground, px), android / folder / "ic_launcher_monochrome.png")
+        _save(_fit_adaptive_mark(adaptive, px), android / folder / "ic_launcher_foreground.png")
+        _save(_monochrome(adaptive, px), android / folder / "ic_launcher_monochrome.png")
+    _save(_fit_adaptive_mark(adaptive, 1024), android / "drawable-nodpi" / "medaix_adaptive_foreground.png")
 
     for folder, px in LAUNCH_ANDROID.items():
         _save(_resize(mark_light, px), android / folder / "launch_image.png")

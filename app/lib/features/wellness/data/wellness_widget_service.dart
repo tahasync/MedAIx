@@ -32,10 +32,24 @@ class WellnessWidgetService {
 
   static Future<void> setActiveUserId(String? userId) async {
     if (kIsWeb || !Platform.isAndroid) return;
-    await SharedPreferencesAsync().setString(
-      activeWellnessUserKey,
-      userId ?? '',
-    );
+    final SharedPreferencesAsync preferences = SharedPreferencesAsync();
+    final String? previous = await preferences.getString(activeWellnessUserKey);
+    if (previous == (userId ?? '')) return;
+    await preferences.setString(activeWellnessUserKey, userId ?? '');
+    // Clear the native display while the new account's snapshot is loading.
+    for (final MapEntry<String, Object> entry in wellnessWidgetSnapshot(
+      const WellnessDay(
+        waterMl: 0,
+        waterGoalMl: null,
+        steps: 0,
+        stepGoal: 0,
+        exerciseLabel: null,
+        stepGoalNote: '',
+      ),
+    ).entries) {
+      await HomeWidget.saveWidgetData<Object>(entry.key, entry.value);
+    }
+    await _updateWidgets();
   }
 
   static Future<void> markDirty() async {
@@ -48,15 +62,27 @@ class WellnessWidgetService {
     await SharedPreferencesAsync().setBool(wellnessWidgetDirtyKey, false);
   }
 
-  static Future<void> refresh(WellnessDay day, {String? sourceLabel}) async {
+  static Future<void> refresh(
+    WellnessDay day, {
+    required String userId,
+    String? sourceLabel,
+  }) async {
     if (kIsWeb || !Platform.isAndroid) return;
+    final SharedPreferencesAsync preferences = SharedPreferencesAsync();
+    if (await preferences.getString(activeWellnessUserKey) != userId) return;
     final Map<String, Object> snapshot = wellnessWidgetSnapshot(
       day,
       sourceLabel: sourceLabel,
     );
+    // HomeWidget exposes a native display mirror. The day and outbox remain
+    // in SharedPreferencesWellnessStore, which the app and callback both use.
     for (final MapEntry<String, Object> entry in snapshot.entries) {
       await HomeWidget.saveWidgetData<Object>(entry.key, entry.value);
     }
+    await _updateWidgets();
+  }
+
+  static Future<void> _updateWidgets() async {
     await Future.wait(<Future<bool?>>[
       HomeWidget.updateWidget(name: 'MedAIxQuickHydrationWidgetProvider'),
       HomeWidget.updateWidget(name: 'MedAIxWellnessHubWidgetProvider'),
@@ -88,9 +114,7 @@ Map<String, Object> wellnessWidgetSnapshot(
   'steps': day.steps,
   'stepsGoal': day.stepGoal,
   'sleepMinutes': day.sleepMinutes ?? 0,
-  'sleepGoalMinutes': 480,
   'exerciseMinutes': day.exerciseMinutes,
-  'exerciseGoalMinutes': 30,
   'habitScore': day.habitScore,
   'lastSyncedLabel': sourceLabel ?? '',
 };
@@ -107,9 +131,11 @@ Future<void> wellnessWidgetBackgroundCallback(Uri? uri) async {
       (uri?.pathSegments.isNotEmpty == true ? uri!.pathSegments.last : '');
   final ApiWellnessRepository repository = _localRepository(userId);
   if (action == 'sync') {
-    await _syncHealthConnect(userId, pushWidgets: true);
-    await WellnessWidgetService.markDirty();
-    return;
+    try {
+      await _syncHealthConnect(userId, pushWidgets: true);
+    } on Object {
+      // Keep the cached totals available if the service is unreachable.
+    }
   } else {
     await applyWellnessWidgetAction(action, repository);
     await WellnessWidgetService.markDirty();
@@ -117,7 +143,7 @@ Future<void> wellnessWidgetBackgroundCallback(Uri? uri) async {
   final WellnessDay day = await repository.cachedToday();
   final String? source = await SharedPreferencesHealthConnectStore()
       .sourceLabel(userId);
-  await WellnessWidgetService.refresh(day, sourceLabel: source);
+  await WellnessWidgetService.refresh(day, userId: userId, sourceLabel: source);
 }
 
 Future<void> applyWellnessWidgetAction(
@@ -144,8 +170,9 @@ void wellnessWorkmanagerDispatcher() {
     Map<String, dynamic>? inputData,
   ) async {
     WidgetsFlutterBinding.ensureInitialized();
-    if (kIsWeb || !Platform.isAndroid || task != healthConnectSyncTask)
+    if (kIsWeb || !Platform.isAndroid || task != healthConnectSyncTask) {
       return true;
+    }
     final String userId =
         await SharedPreferencesAsync().getString(activeWellnessUserKey) ?? '';
     if (userId.isEmpty) return true;
@@ -187,7 +214,11 @@ Future<void> _syncHealthConnect(
       final WellnessDay day = await wellness.today();
       final String? source = await SharedPreferencesHealthConnectStore()
           .sourceLabel(userId);
-      await WellnessWidgetService.refresh(day, sourceLabel: source);
+      await WellnessWidgetService.refresh(
+        day,
+        userId: userId,
+        sourceLabel: source,
+      );
     }
   } finally {
     api.dispose();

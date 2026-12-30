@@ -56,7 +56,7 @@ class QuickAddChips extends StatelessWidget {
       return Row(
         children: [
           for (int index = 0; index < options.length; index++) ...[
-            if (index > 0) const SizedBox(width: AppSpace.sm),
+            if (index > 0) const SizedBox(width: 3),
             Expanded(child: _chip(options[index], expanded: true, dense: true)),
           ],
         ],

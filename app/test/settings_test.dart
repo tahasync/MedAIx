@@ -9,12 +9,12 @@ import 'package:tahasync_medaix/features/profile/providers/profile_providers.dar
 import 'package:tahasync_medaix/features/profile/ui/profile_screen.dart';
 import 'package:tahasync_medaix/features/reports/data/reports_repository.dart';
 import 'package:tahasync_medaix/features/reports/providers/reports_providers.dart';
-import 'package:tahasync_medaix/features/settings/providers/settings_providers.dart';
 import 'package:tahasync_medaix/features/settings/data/reminder_scheduler.dart';
 import 'package:tahasync_medaix/features/settings/data/settings_repository.dart';
+import 'package:tahasync_medaix/features/settings/providers/settings_providers.dart';
 import 'package:tahasync_medaix/features/settings/ui/reminders_screen.dart';
-import 'package:tahasync_medaix/features/wellness/data/fasting_store.dart';
 import 'package:tahasync_medaix/features/settings/ui/settings_screen.dart';
+import 'package:tahasync_medaix/features/wellness/data/fasting_store.dart';
 import 'package:tahasync_medaix/features/wellness/ui/health_connect_settings_card.dart';
 
 import 'support/test_app.dart';

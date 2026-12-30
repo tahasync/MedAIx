@@ -7,8 +7,8 @@ import 'package:tahasync_medaix/core/widgets/widgets.dart';
 import 'package:tahasync_medaix/data/fake/fake_repositories.dart';
 import 'package:tahasync_medaix/data/repositories.dart';
 import 'package:tahasync_medaix/features/reports/data/report_models.dart';
-import 'package:tahasync_medaix/features/reports/ui/reports_screen.dart';
 import 'package:tahasync_medaix/features/reports/ui/explainability_card.dart';
+import 'package:tahasync_medaix/features/reports/ui/reports_screen.dart';
 import 'package:tahasync_medaix/features/reports/ui/trends_screen.dart';
 
 import 'support/test_app.dart';

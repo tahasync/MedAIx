@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/pressable.dart';
 import '../../../data/repositories.dart';
-import '../data/settings_repository.dart';
 import '../data/reminder_scheduler.dart';
+import '../data/settings_repository.dart';
 
 final reminderSchedulerProvider = Provider<ReminderScheduler>(
   (ref) => ReminderScheduler(),

@@ -121,7 +121,7 @@ class RangeGaugeBar extends StatelessWidget {
   final String label;
   final String? value;
 
-  static const double _markerDiameter = 12;
+  static const double _markerDiameter = 16;
 
   @override
   Widget build(BuildContext context) {
@@ -144,50 +144,24 @@ class RangeGaugeBar extends StatelessWidget {
               height: _markerDiameter,
               child: LayoutBuilder(
                 builder: (context, box) => Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: c.warn.withValues(alpha: .42),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _RangeTrackPainter(
+                          outer: c.warn.withValues(alpha: .55),
+                          normal: c.ok.withValues(alpha: .6),
                         ),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          flex: 2,
-                          child: Container(
-                            height: 8,
-                            color: c.ok.withValues(alpha: .48),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          child: Container(
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: c.warn.withValues(alpha: .42),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Positioned(
-                      left: (box.maxWidth * marker - _markerDiameter / 2).clamp(
-                        0.0,
-                        box.maxWidth - _markerDiameter,
                       ),
-                      top: 0,
+                    ),
+                    Align(
+                      alignment: Alignment(marker, 0),
                       child: Container(
                         width: _markerDiameter,
                         height: _markerDiameter,
                         decoration: BoxDecoration(
-                          color: c.text,
-                          border: Border.all(color: c.surface, width: 2),
+                          color: Brand.navy,
+                          border: Border.all(color: Brand.white, width: 2),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -220,23 +194,58 @@ class RangeGaugeBar extends StatelessWidget {
     ).firstMatch(label);
     if (measured == null || range == null) {
       return low
-          ? .15
+          ? -.65
           : high
-          ? .85
-          : .5;
+          ? .65
+          : 0;
     }
     final double minimum = double.parse(range.group(1)!);
     final double maximum = double.parse(range.group(2)!);
     final double span = (maximum - minimum).abs();
-    if (span <= 0) return .5;
+    if (span <= 0) return 0;
     if (measured < minimum) {
       final double overflow = ((minimum - measured) / span).clamp(0.0, 1.0);
-      return .25 - .25 * overflow;
+      return -.38 - .52 * overflow;
     }
     if (measured > maximum) {
       final double overflow = ((measured - maximum) / span).clamp(0.0, 1.0);
-      return .75 + .25 * overflow;
+      return .38 + .52 * overflow;
     }
-    return .25 + .5 * ((measured - minimum) / span).clamp(0.0, 1.0);
+    return -.36 + .72 * ((measured - minimum) / span).clamp(0.0, 1.0);
   }
+}
+
+class _RangeTrackPainter extends CustomPainter {
+  const _RangeTrackPainter({required this.outer, required this.normal});
+
+  final Color outer;
+  final Color normal;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double y = size.height / 2;
+    final Rect track = Rect.fromLTWH(0, y - 3, size.width, 6);
+    final RRect shape = RRect.fromRectAndRadius(
+      track,
+      const Radius.circular(3),
+    );
+    canvas.save();
+    canvas.clipRRect(shape);
+    canvas.drawRect(track, Paint()..color = outer);
+    final double half = (size.width - 16).clamp(0.0, double.infinity) / 2;
+    canvas.drawRect(
+      Rect.fromLTRB(
+        size.width / 2 - .36 * half,
+        track.top,
+        size.width / 2 + .36 * half,
+        track.bottom,
+      ),
+      Paint()..color = normal,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RangeTrackPainter oldDelegate) =>
+      outer != oldDelegate.outer || normal != oldDelegate.normal;
 }

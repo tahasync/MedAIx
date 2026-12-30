@@ -4,15 +4,14 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/widgets.dart';
 import '../../../theme/app_theme.dart';
 import '../../auth/data/session_errors.dart';
 import '../../auth/providers/auth_providers.dart';
-import '../../settings/providers/settings_providers.dart';
 import '../../home/providers/home_providers.dart';
+import '../../settings/providers/settings_providers.dart';
 import '../data/fasting_store.dart';
 import '../data/wellness_constants.dart';
 import '../data/wellness_goal_celebration_store.dart';
@@ -32,26 +31,8 @@ class WellnessScreen extends ConsumerStatefulWidget {
   ConsumerState<WellnessScreen> createState() => _WellnessScreenState();
 }
 
-class _WellnessScreenState extends ConsumerState<WellnessScreen>
-    with WidgetsBindingObserver {
+class _WellnessScreenState extends ConsumerState<WellnessScreen> {
   final Set<String> _scheduledCelebrations = <String>{};
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_refresh());
-  }
 
   Future<void> _addWater(int millilitres) async {
     final bool? ok = await ref
@@ -244,9 +225,13 @@ class _WellnessScreenState extends ConsumerState<WellnessScreen>
       ref.read(appBannerProvider.notifier)
         ..setOutboxOffline(day?.isOffline == true)
         ..setOutboxSyncing((day?.pendingSyncCount ?? 0) > 0);
-      if (day != null) {
+      if (day != null && activeUserId != null) {
         unawaited(
-          WellnessWidgetService.refresh(day, sourceLabel: healthSourceLabel),
+          WellnessWidgetService.refresh(
+            day,
+            userId: activeUserId,
+            sourceLabel: healthSourceLabel,
+          ),
         );
       }
     });

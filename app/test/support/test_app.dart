@@ -16,11 +16,11 @@ import 'package:tahasync_medaix/data/fake/fake_repositories.dart';
 import 'package:tahasync_medaix/data/repositories.dart';
 import 'package:tahasync_medaix/features/auth/data/auth_gateway.dart';
 import 'package:tahasync_medaix/features/auth/providers/auth_providers.dart';
+import 'package:tahasync_medaix/features/profile/data/profile_repository.dart';
 import 'package:tahasync_medaix/features/settings/data/reminder_scheduler.dart';
 import 'package:tahasync_medaix/features/settings/data/settings_repository.dart';
 import 'package:tahasync_medaix/features/settings/providers/settings_providers.dart';
 import 'package:tahasync_medaix/features/wellness/data/fasting_store.dart';
-import 'package:tahasync_medaix/features/profile/data/profile_repository.dart';
 import 'package:tahasync_medaix/main.dart';
 import 'package:tahasync_medaix/theme/app_theme.dart';
 
